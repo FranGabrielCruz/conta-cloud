@@ -22,6 +22,7 @@ public enum ActionType {
     PRINT("Imprimir", VaadinIcon.PRINT, "view"),
     ANALYTICS("Análisis", VaadinIcon.BAR_CHART, "analytics"),
     REFRESH("Actualizar", VaadinIcon.REFRESH, "neutral"),
+    RETRY("Reintentar envío", VaadinIcon.REFRESH, "view"),
     DUPLICATE("Duplicar", VaadinIcon.COPY, "neutral"),
     RECOVER("Recuperar", VaadinIcon.PLAY, "view"),
     PROCESS("Procesar", VaadinIcon.PLAY, "success"),

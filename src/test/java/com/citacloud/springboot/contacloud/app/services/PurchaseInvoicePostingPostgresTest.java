@@ -31,6 +31,19 @@ import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named="CONTACLOUD_POSTGRES_TESTS",matches="true")
 class PurchaseInvoicePostingPostgresTest {
+ @Test void facturaConfirmadaRegistraOutboxEcfUnaSolaVezCuandoEmpresaHabilitada() {
+  ejecutar(()->{
+   preparar();activarSeis();recursosYCliente();facturaCliente();operador();
+   var repoEcf=new EcfRepository(j);var origenEcf=new EcfOrigenService(repoEcf);
+   origenEcf.registrar("FACTURA",facturaCliente);
+   assertThat(j.queryForObject("SELECT count(*) FROM comprobante_electronico WHERE tenant_id=? AND empresa_id=?",Long.class,tenant,empresa)).isZero();
+   repoEcf.configurar(tenant,empresa,new com.citacloud.springboot.contacloud.app.dto.EcfDto.Configuracion(true,"CERTIFICACION","123456789","SOLO_PRUEBA"));
+   origenEcf.registrar("FACTURA",facturaCliente);origenEcf.registrar("FACTURA",facturaCliente);
+   assertThat(j.queryForObject("SELECT count(*) FROM comprobante_electronico WHERE tenant_id=? AND empresa_id=? AND source_id=?",Long.class,tenant,empresa,facturaCliente)).isEqualTo(1);
+   assertThat(j.queryForObject("SELECT count(*) FROM ecf_outbox WHERE tenant_id=? AND empresa_id=?",Long.class,tenant,empresa)).isEqualTo(1);
+   assertThat(j.queryForObject("SELECT currency_code FROM comprobante_electronico WHERE tenant_id=? AND empresa_id=?",String.class,tenant,empresa)).isEqualTo("USD");
+  });
+ }
  private static PGSimpleDataSource ds;
  private static LocalContainerEntityManagerFactoryBean factory;
  private static EntityManager em;
@@ -420,4 +433,3 @@ class PurchaseInvoicePostingPostgresTest {
   SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(p,null,p.getAuthorities()));
  }
 }
-

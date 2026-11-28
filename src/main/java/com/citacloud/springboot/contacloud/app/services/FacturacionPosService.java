@@ -21,6 +21,7 @@ import java.util.*;
 
 @Service
 public class FacturacionPosService {
+    @org.springframework.beans.factory.annotation.Autowired private EcfOrigenService ecfOrigen;
     private static final int SCALE=4;
     private static final int LIMITE_CLIENTES_POS=5;
     private final TerminalPosRepository terminales; private final CashRegisterRepository cajas;
@@ -340,6 +341,7 @@ public class FacturacionPosService {
         contabilidad.factura(factura);
         contabilidadInventario.costoVenta(factura,lineas.findAllByFacturaIdAndTenantIdAndEmpresaIdOrderByOrden(factura.getId(),p.tenantId(),empresa));
         idempotency.complete(p.tenantId(),empresa,operation,input.idempotencia(),"FacturaVenta",factura.getId());
+        if(ecfOrigen!=null)ecfOrigen.registrar("FACTURA",factura.getId());
         return resultado(factura);
     }
 

@@ -14,6 +14,11 @@ public class SecuenciaFiscal {
     @Column(name="numero_inicial",nullable=false) private long numeroInicial;
     @Column(name="valor_actual",nullable=false) private long numeroActual;
     @Column(name="numero_final") private Long numeroFinal;
+    @Column(name="fecha_vencimiento") private java.time.LocalDate vencimiento;
+    public java.time.LocalDate getVencimiento(){return vencimiento;}
+    public void setVencimiento(java.time.LocalDate valor){vencimiento=valor;}
+    public boolean vencida(){return vencimiento!=null&&vencimiento.isBefore(java.time.LocalDate.now());}
+    public Long disponibles(){return numeroFinal==null?null:Math.max(0,numeroFinal-numeroActual);}
     @Column(nullable=false) private short longitud=8;
     @Column(nullable=false) private boolean activo=true;
     @Column(name="creado_en",nullable=false,updatable=false) private OffsetDateTime creadoEn=OffsetDateTime.now();

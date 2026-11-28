@@ -12,6 +12,7 @@ import java.math.*;import java.time.*;import java.util.*;
 
 @Service
 public class NotaDebitoVentaService {
+    @org.springframework.beans.factory.annotation.Autowired private EcfOrigenService ecfOrigen;
  private final FacturaVentaRepository facturas;private final NotaDebitoVentaRepository notas;
  private final ImpuestoRepository impuestos;private final EmpresaRepository empresas;private final DatosEmpresaRepository datos;
  private final PeriodoFiscalRepository periodos;private final IdempotentOperationService idempotencia;private final AuditoriaService auditoria;
@@ -48,7 +49,7 @@ public class NotaDebitoVentaService {
   // Same order as sales credits: invoice -> customer -> receivable; sequence last.
   var f=factura(i.facturaId(),true);validarCondicion(i,f);if(f.getClienteId()!=null)notas.cliente(f.getClienteId(),true);var d=construir(i,f,true);
   notas.insertar(d);if(d.condicionNota()==TipoCondicionPago.CREDIT)notas.incrementar(f,d);else cobros.registrar(d);auditar("SALES_DEBIT_NOTE_ISSUED",d,"CONFIRMED",null);
-  idempotencia.complete(p.tenantId(),p.empresaId(),"SALES_DEBIT_NOTE_ISSUE",i.idempotencia(),"SALES_DEBIT_NOTE",d.id());return d;
+  idempotencia.complete(p.tenantId(),p.empresaId(),"SALES_DEBIT_NOTE_ISSUE",i.idempotencia(),"SALES_DEBIT_NOTE",d.id());if(ecfOrigen!=null)ecfOrigen.registrar("NOTA_DEBITO",d.id());return d;
  }
  @Transactional @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('notas_debito.anular')")
  public NotaDebitoVentaDocumento anular(AnularNotaDebitoVentaInput i){

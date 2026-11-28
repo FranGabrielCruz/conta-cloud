@@ -1640,3 +1640,9 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 .cc-motor-status-warning { color: var(--lumo-warning-text-color, #b98513); font-weight: 650; }
 @media (max-width:600px) { .cc-motor-module-head { display: none; } .cc-motor-module-row { grid-template-columns: minmax(0,1fr) auto; gap: 8px; } .cc-motor-module-row > :first-child { grid-column:1; font-weight:700; } .cc-motor-module-row > :nth-child(2) { grid-column:1 / -1; grid-row:2; } .cc-motor-module-actions { grid-column:2; grid-row:1; } }
 .cc-motor-notice-warning { border-inline-start: 3px solid var(--lumo-warning-text-color, #b98513); padding-inline-start: 12px; }
+
+.cc-ecf-detail-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.cc-ecf-detail-columns > * { min-width: 0; overflow-wrap: anywhere; }
+.cc-ecf-notice { padding: 16px; border-radius: 8px; background: var(--lumo-primary-color-10pct); }
+@media (max-width: 1024px) { .cc-ecf-detail-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cc-ecf-detail-columns { grid-template-columns: minmax(0, 1fr); } }

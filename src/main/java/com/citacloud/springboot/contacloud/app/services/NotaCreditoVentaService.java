@@ -14,6 +14,7 @@ import java.util.*;
 
 @Service
 public class NotaCreditoVentaService {
+    @org.springframework.beans.factory.annotation.Autowired private EcfOrigenService ecfOrigen;
     @org.springframework.beans.factory.annotation.Autowired private LocalFileStorageService storage;
     private static final String OP="SALES_CREDIT_NOTE_ISSUE";
     private final FacturaVentaRepository facturas;private final LineaFacturaVentaRepository lineas;
@@ -53,7 +54,7 @@ public class NotaCreditoVentaService {
         FacturaVenta f=factura(input.facturaId(),true);var doc=construir(input,f,true);
         consulta.insertar(doc,f.getId(),f.getMonedaId());
         auditoria.registrar("SALES_CREDIT_NOTE_ISSUED","NotaCreditoVenta",doc.id(),"{\"numero\":\""+doc.numero()+"\",\"facturaId\":\""+f.getId()+"\",\"sucursalId\":\""+f.getSucursalId()+"\",\"total\":"+doc.total()+",\"traceId\":\""+com.citacloud.springboot.contacloud.app.errors.TraceContext.currentOrCreate()+"\"}");
-        idempotencia.complete(p.tenantId(),p.empresaId(),OP,input.idempotencia(),"SALES_CREDIT_NOTE",doc.id());return doc;
+        idempotencia.complete(p.tenantId(),p.empresaId(),OP,input.idempotencia(),"SALES_CREDIT_NOTE",doc.id());if(ecfOrigen!=null)ecfOrigen.registrar("NOTA_CREDITO",doc.id());return doc;
     }
     @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('notas_credito.ver')")
     public NotaCreditoVentaDocumento obtener(UUID id){return consulta.documento(id);}

@@ -18,7 +18,7 @@ class NotaCreditoVentaAuthorizationTest {
     NotaCreditoVentaConsultaRepository query;FacturaVentaRepository invoices;EmpresaModuloService modules;
     @BeforeEach void setup(){
         query=mock(NotaCreditoVentaConsultaRepository.class);invoices=mock(FacturaVentaRepository.class);modules=mock(EmpresaModuloService.class);when(modules.habilitado("VENTAS")).thenReturn(true);
-        context=new AnnotationConfigApplicationContext();context.register(SecurityConfig.class);context.registerBean(LocalFileStorageService.class,()->mock(LocalFileStorageService.class));context.registerBean("empresaModuloService",EmpresaModuloService.class,()->modules);
+        context=new AnnotationConfigApplicationContext();context.register(SecurityConfig.class);context.registerBean(EcfOrigenService.class,()->mock(EcfOrigenService.class));context.registerBean(LocalFileStorageService.class,()->mock(LocalFileStorageService.class));context.registerBean("empresaModuloService",EmpresaModuloService.class,()->modules);
         context.registerBean(NotaCreditoVentaService.class,()->new NotaCreditoVentaService(invoices,mock(LineaFacturaVentaRepository.class),mock(MotivoDevolucionVentaRepository.class),query,mock(EmpresaRepository.class),mock(DatosEmpresaRepository.class),mock(PeriodoFiscalRepository.class),mock(IdempotentOperationService.class),mock(AuditoriaService.class)));
         context.registerBean(NotaCreditoVentaPdfService.class,()->new NotaCreditoVentaPdfService(query));context.refresh();service=context.getBean(NotaCreditoVentaService.class);pdf=context.getBean(NotaCreditoVentaPdfService.class);
     }

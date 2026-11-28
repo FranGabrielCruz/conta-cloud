@@ -15,6 +15,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class MenuServiceTest {
+    @Test void secuenciasSoloSeAdministranDesdeFiscalNcf(){
+        autenticar(Set.of("secuencias.ver"));
+        var grupos=service.obtener();
+        assertThat(grupos.stream().filter(g->g.titulo().equals("FISCAL")).flatMap(g->g.opciones().stream())).extracting(MenuService.OpcionMenu::ruta).containsExactly("fiscal/ncf");
+        assertThat(grupos.stream().flatMap(g->g.opciones().stream())).extracting(MenuService.OpcionMenu::titulo).doesNotContain("Configuración fiscal");
+    }
 
     private final EmpresaModuloService modules = mock(EmpresaModuloService.class);
     private final MenuService service = new MenuService(modules);

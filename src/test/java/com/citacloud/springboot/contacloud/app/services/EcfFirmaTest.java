@@ -1,0 +1,11 @@
+package com.citacloud.springboot.contacloud.app.services;
+import org.junit.jupiter.api.*;import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.*;import java.nio.charset.StandardCharsets;import java.security.*;import java.security.cert.X509Certificate;
+import javax.xml.crypto.dsig.XMLSignatureFactory;import javax.xml.crypto.dsig.dom.DOMValidateContext;
+import static org.assertj.core.api.Assertions.*;
+class EcfFirmaTest {
+ @TempDir Path carpeta;
+ private Path crear(String nombre,String inicio)throws Exception{Path p=carpeta.resolve(nombre+".p12");var args=new java.util.ArrayList<>(java.util.List.of(Path.of(System.getProperty("java.home"),"bin","keytool.exe").toString(),"-genkeypair","-alias","ecf","-keyalg","RSA","-keysize","2048","-dname","CN=ECF Test","-validity","365","-storetype","PKCS12","-keystore",p.toString(),"-storepass","prueba-keystore","-noprompt"));if(inicio!=null){args.add("-startdate");args.add(inicio);}var proceso=new ProcessBuilder(args).redirectErrorStream(true).redirectOutput(carpeta.resolve(nombre+".log").toFile()).start();assertThat(proceso.waitFor()).isZero();return p;}
+ @Test void firmaRealVerificableSinExponerClavePrivada()throws Exception{var archivo=crear("vigente",null);byte[] firmado=EcfXmlSecurity.firmar("<ECF><Documento>prueba</Documento></ECF>".getBytes(StandardCharsets.UTF_8),archivo,"prueba-keystore".toCharArray(),null);assertThat(new String(firmado,StandardCharsets.UTF_8)).contains("SignatureValue","X509Certificate").doesNotContain("PRIVATE KEY","prueba-keystore");var ks=KeyStore.getInstance("PKCS12");try(var in=Files.newInputStream(archivo)){ks.load(in,"prueba-keystore".toCharArray());}var cert=(X509Certificate)ks.getCertificate("ecf");var doc=EcfXmlSecurity.leer(firmado);var context=new DOMValidateContext(cert.getPublicKey(),doc.getElementsByTagNameNS(javax.xml.crypto.dsig.XMLSignature.XMLNS,"Signature").item(0));assertThat(XMLSignatureFactory.getInstance("DOM").unmarshalXMLSignature(context).validate(context)).isTrue();}
+ @Test void certificadoVencidoBloqueaFirma()throws Exception{var archivo=crear("vencido","2020/01/01 00:00:00");assertThatThrownBy(()->EcfXmlSecurity.firmar("<ECF/>".getBytes(StandardCharsets.UTF_8),archivo,"prueba-keystore".toCharArray(),"ecf")).isInstanceOf(ReglaNegocioException.class).hasMessageContaining("no está vigente");}
+}

@@ -96,8 +96,8 @@ public final class PhaseTwoNavigation {
             item("Cierre contable", "cierres-contables", "LOCK", CONTABILIDAD, "cierres_contables.ver",
                 "Valida, cierra y reabre períodos contables."))),
         new Section("FISCAL", List.of(
-            item("NCF", "fiscal/ncf", "FILE_TEXT_O", FISCAL, "fiscal_ncf.ver", placeholder("NCF")),
-            item("e-CF", "fiscal/ecf", "FILE", FISCAL, "fiscal_ecf.ver", placeholder("e-CF")),
+            item("NCF", "fiscal/ncf", "FILE_TEXT_O", "SECUENCIAS", "secuencias.ver", "Administra las secuencias NCF utilizadas por la empresa."),
+            item("e-CF", "fiscal/ecf", "FILE", FISCAL, "fiscal_ecf.ver", "Centro de control y trazabilidad de comprobantes electrónicos."),
             item("Impuestos", "fiscal/impuestos", "MONEY", FISCAL, "fiscal_impuestos.ver", placeholder("Impuestos")),
             item("Retenciones", "fiscal/retenciones", "MONEY_WITHDRAW", FISCAL, "fiscal_retenciones.ver", placeholder("Retenciones")),
             item("606", "fiscal/606", "TABLE", FISCAL, "fiscal_606.ver", placeholder("606")),

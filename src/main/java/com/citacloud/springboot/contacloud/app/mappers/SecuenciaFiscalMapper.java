@@ -10,13 +10,16 @@ import java.util.UUID;
 
 @Component
 public class SecuenciaFiscalMapper {
+    @org.springframework.beans.factory.annotation.Value("${contacloud.fiscal.ncf.umbral-alerta:25}")
+    private long umbralAlerta=25;
     public SecuenciaFiscal toEntity(SecuenciaFiscalInput input,UUID tenantId,UUID empresaId,String codigo){
-        return new SecuenciaFiscal(tenantId,empresaId,input.comprobanteId(),codigo,input.numeroInicial(),input.numeroFinal());
+        var entity=new SecuenciaFiscal(tenantId,empresaId,input.comprobanteId(),codigo,input.numeroInicial(),input.numeroFinal());
+        entity.setVencimiento(input.vencimiento());return entity;
     }
     public SecuenciaFiscalDto toDto(SecuenciaFiscal entity,TipoComprobanteFiscal comprobante){
-        String estado=entity.agotada()?"Agotada":entity.isActivo()?"Activa":"Inactiva";
+        String estado=entity.agotada()?"Agotada":entity.vencida()?"Vencida":entity.isActivo()?"Activa":"Inactiva";
         String nombre=comprobante==null?"No disponible":comprobante.getCodigo()+" – "+comprobante.getNombre();
         return new SecuenciaFiscalDto(entity.getId(),entity.getComprobanteId(),nombre,entity.getNumeroInicial(),
-            entity.getNumeroActual(),entity.siguiente(),entity.getNumeroFinal(),estado);
+            entity.getNumeroActual(),entity.siguiente(),entity.getNumeroFinal(),estado,comprobante==null?"":comprobante.getPrefijo(),entity.getVencimiento(),entity.disponibles(),entity.isActivo()&&!entity.vencida()&&entity.disponibles()!=null&&entity.disponibles()>0&&entity.disponibles()<=umbralAlerta,entity.isActivo());
     }
 }
