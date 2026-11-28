@@ -100,7 +100,7 @@ class PhaseTwoNavigationTest {
             .map(RouteAlias::value);
         var registered = Stream.concat(
             Stream.concat(Stream.of(principal), aliases),
-            Stream.of(com.citacloud.springboot.contacloud.app.views.EcfView.class.getAnnotation(Route.class).value(),com.citacloud.springboot.contacloud.app.views.NcfView.class.getAnnotation(Route.class).value(),com.citacloud.springboot.contacloud.app.views.MantenimientoActivosView.class.getAnnotation(Route.class).value(),
+            Stream.of(com.citacloud.springboot.contacloud.app.views.RetencionesView.class.getAnnotation(Route.class).value(),com.citacloud.springboot.contacloud.app.views.ImpuestosView.class.getAnnotation(Route.class).value(),com.citacloud.springboot.contacloud.app.views.EcfView.class.getAnnotation(Route.class).value(),com.citacloud.springboot.contacloud.app.views.NcfView.class.getAnnotation(Route.class).value(),com.citacloud.springboot.contacloud.app.views.MantenimientoActivosView.class.getAnnotation(Route.class).value(),
                 com.citacloud.springboot.contacloud.app.views.AsientosContablesView.class.getAnnotation(Route.class).value(),
                 com.citacloud.springboot.contacloud.app.views.LibroDiarioView.class.getAnnotation(Route.class).value(),
                 com.citacloud.springboot.contacloud.app.views.LibroMayorView.class.getAnnotation(Route.class).value(),

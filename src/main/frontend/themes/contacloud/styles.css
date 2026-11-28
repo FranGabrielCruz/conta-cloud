@@ -1646,3 +1646,6 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 .cc-ecf-notice { padding: 16px; border-radius: 8px; background: var(--lumo-primary-color-10pct); }
 @media (max-width: 1024px) { .cc-ecf-detail-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .cc-ecf-detail-columns { grid-template-columns: minmax(0, 1fr); } }
+
+/* Retenciones: descripción a todo el ancho tras las dos filas principales. */
+.cc-retention-detail > .cc-detail-grid > .cc-detail-field:last-child { grid-column: 1 / -1; }

@@ -31,6 +31,48 @@ import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named="CONTACLOUD_POSTGRES_TESTS",matches="true")
 class PurchaseInvoicePostingPostgresTest {
+ @Test void retencionesGuardanHechosHistoricosConBasesDistintasYSinModificarFactura() {
+  ejecutar(()->{
+   preparar();operador();
+   var impuestos=new ImpuestoFiscalService(repo(ImpuestoRepository.class),new AuditoriaService(j),new com.citacloud.springboot.contacloud.app.mappers.ImpuestoMapper());
+   var tax=impuestos.crear(new ImpuestoFiscalInput("ITBIS prueba retención",new BigDecimal("18"),"PERCENTAGE",null,true,null));
+   var base=input(false,tax.id(),"RETENCION-HISTORICA");var f=compras.createAndRegister(new FacturaProveedorInput(base.proveedorId(),base.sucursalId(),base.numeroFactura(),null,base.fecha(),base.vencimiento(),base.condicionPagoId(),base.monedaId(),null,null,null,List.of(new LineaFacturaProveedorInput(servicioProducto,"Servicio",BigDecimal.ONE,new BigDecimal("10000"),BigDecimal.ZERO,tax.id())),null));
+   var mapper=new com.citacloud.springboot.contacloud.app.mappers.RetencionMapper();var rr=repo(ReglaRetencionRepository.class);var svc=new RetencionService(rr,mapper,j,new AuditoriaService(j),new IdempotentOperationService(j,new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),5000));
+   var a=svc.crear(new com.citacloud.springboot.contacloud.app.dto.RetencionDto.Entrada("ISR prueba",com.citacloud.springboot.contacloud.app.models.TiposRetencion.Tipo.ISR,new BigDecimal("10"),com.citacloud.springboot.contacloud.app.models.TiposRetencion.Base.MONTO_GRAVADO,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Aplicacion.COMPRAS_PAGOS,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Direccion.PRACTICADA,null,true,null,UUID.randomUUID()));
+   var b=svc.crear(new com.citacloud.springboot.contacloud.app.dto.RetencionDto.Entrada("ITBIS prueba",com.citacloud.springboot.contacloud.app.models.TiposRetencion.Tipo.ITBIS,new BigDecimal("30"),com.citacloud.springboot.contacloud.app.models.TiposRetencion.Base.IMPUESTO_CALCULADO,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Aplicacion.COMPRAS_PAGOS,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Direccion.PRACTICADA,null,true,null,UUID.randomUUID()));
+   var aplicador=new RetencionAplicacionService(rr,j,mapper,new AuditoriaService(j));var tipo=com.citacloud.springboot.contacloud.app.models.TiposRetencion.Operacion.COMPRA;var modo=com.citacloud.springboot.contacloud.app.models.TiposRetencion.Modo.MANUAL;
+   var resultado=aplicador.aplicar(a.id(),tipo,f.id(),modo,true);aplicador.aplicar(b.id(),tipo,f.id(),modo,true);
+   assertThat(resultado.snapshot().importe()).isEqualByComparingTo("1000");assertThat(aplicador.historicas(tipo,f.id()).stream().map(x->x.snapshot().importe()).reduce(BigDecimal.ZERO,BigDecimal::add)).isEqualByComparingTo("1540");
+   assertThat(aplicador.aplicar(a.id(),tipo,f.id(),modo,true).id()).isEqualTo(resultado.id());
+   var cambiada=svc.actualizar(a.id(),new com.citacloud.springboot.contacloud.app.dto.RetencionDto.Entrada("ISR posterior",a.tipo(),new BigDecimal("20"),a.base(),a.aplicacion(),a.direccion(),null,true,a.version(),null));svc.estado(a.id(),cambiada.version(),false);
+   assertThat(aplicador.historicas(tipo,f.id()).stream().filter(x->x.reglaId().equals(a.id())).findFirst().orElseThrow().snapshot().tasa()).isEqualByComparingTo("10");
+   assertThat(j.queryForObject("SELECT total FROM purchase_invoice WHERE tenant_id=? AND empresa_id=? AND id=?",BigDecimal.class,tenant,empresa,f.id())).isEqualByComparingTo("11800");
+   assertThat(j.queryForObject("SELECT count(*) FROM retencion_aplicada WHERE tenant_id=? AND empresa_id=?",Long.class,tenant,empresa)).isEqualTo(2);
+   assertThatThrownBy(()->j.update("UPDATE retencion_aplicada SET importe=0 WHERE tenant_id=? AND empresa_id=?",tenant,empresa)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+  });
+ }
+ @Test void reubicacionImpuestosConservaIdentificadorProductoYValoresHistoricos() {
+  ejecutar(()->{
+   preparar();operador();
+   var impuestos=new ImpuestoFiscalService(repo(ImpuestoRepository.class),new AuditoriaService(j),new com.citacloud.springboot.contacloud.app.mappers.ImpuestoMapper());
+   var creado=impuestos.crear(new ImpuestoFiscalInput("ITBIS histórico",new BigDecimal("18"),"PERCENTAGE",null,true,null));
+   j.update("UPDATE product SET purchase_tax_id=?,sales_tax_id=? WHERE tenant_id=? AND empresa_id=? AND id=?",creado.id(),creado.id(),tenant,empresa,servicioProducto);
+   var base=input(false,creado.id(),"HISTORICO-IMPUESTO");
+   var entrada=new FacturaProveedorInput(base.proveedorId(),base.sucursalId(),base.numeroFactura(),base.numeroFiscal(),base.fecha(),base.vencimiento(),base.condicionPagoId(),base.monedaId(),null,null,null,List.of(new LineaFacturaProveedorInput(servicioProducto,"Servicio histórico",BigDecimal.ONE,new BigDecimal("10000"),BigDecimal.ZERO,creado.id())),null);
+   var factura=compras.createAndRegister(entrada);
+   assertThat(impuestos.buscar(creado.codigo(),null,0,10).getContent()).singleElement().satisfies(x->assertThat(x.id()).isEqualTo(creado.id()));
+   var actualizado=impuestos.actualizar(creado.id(),new ImpuestoFiscalInput("ITBIS posterior",new BigDecimal("20"),"PERCENTAGE",null,true,creado.version()));
+   impuestos.desactivar(actualizado.id(),actualizado.version());
+   assertThat(impuestos.obtener(creado.id()).codigo()).isEqualTo(creado.codigo());
+   assertThat(j.queryForObject("SELECT purchase_tax_id FROM product WHERE tenant_id=? AND empresa_id=? AND id=?",UUID.class,tenant,empresa,servicioProducto)).isEqualTo(creado.id());
+   assertThat(j.queryForObject("SELECT tax_rate_snapshot FROM purchase_invoice_line WHERE tenant_id=? AND empresa_id=? AND purchase_invoice_id=?",BigDecimal.class,tenant,empresa,factura.id())).isEqualByComparingTo("18");
+   assertThat(j.queryForObject("SELECT tax_amount FROM purchase_invoice_line WHERE tenant_id=? AND empresa_id=? AND purchase_invoice_id=?",BigDecimal.class,tenant,empresa,factura.id())).isEqualByComparingTo("1800");
+   assertThat(repo(ImpuestoRepository.class).findAllByTenantIdAndEmpresaIdAndActivoTrueOrderByNombre(tenant,empresa)).noneMatch(x->x.getId().equals(creado.id()));
+   autenticar(UUID.randomUUID(),empresa,Set.of("impuestos.ver"));assertThatThrownBy(()->impuestos.obtener(creado.id())).isInstanceOf(RecursoNoEncontradoException.class);
+   autenticar(tenant,UUID.randomUUID(),Set.of("impuestos.editar"));assertThatThrownBy(()->impuestos.actualizar(creado.id(),new ImpuestoFiscalInput("Ajeno",BigDecimal.ZERO,null))).isInstanceOf(RecursoNoEncontradoException.class);
+   operador();
+  });
+ }
  @Test void facturaConfirmadaRegistraOutboxEcfUnaSolaVezCuandoEmpresaHabilitada() {
   ejecutar(()->{
    preparar();activarSeis();recursosYCliente();facturaCliente();operador();

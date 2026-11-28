@@ -15,6 +15,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class MenuServiceTest {
+    @Test void impuestosSoloSeAdministranDesdeFiscalConSusPermisosExistentes(){
+        autenticar(Set.of("impuestos.ver"));
+        var grupos=service.obtener();
+        assertThat(grupos.stream().filter(g->g.titulo().equals("FISCAL")).flatMap(g->g.opciones().stream())).extracting(MenuService.OpcionMenu::ruta).containsExactly("fiscal/impuestos");
+        assertThat(grupos.stream().flatMap(g->g.opciones().stream())).extracting(MenuService.OpcionMenu::titulo).doesNotContain("Configuración fiscal");
+    }
     @Test void secuenciasSoloSeAdministranDesdeFiscalNcf(){
         autenticar(Set.of("secuencias.ver"));
         var grupos=service.obtener();
@@ -56,7 +62,7 @@ class MenuServiceTest {
             .map(MenuService.OpcionMenu::titulo)
             .toList();
 
-        assertThat(opciones).contains("Dashboard", "Usuarios", "Configuración fiscal")
+        assertThat(opciones).contains("Dashboard", "Usuarios", "Impuestos")
             .doesNotContain("Empresa", "Roles y permisos", "Empresas", "Tenants");
     }
 

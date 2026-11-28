@@ -26,7 +26,7 @@ public class MenuService {
 
         for (PhaseTwoNavigation.Section section : PhaseTwoNavigation.SECTIONS) {
             List<OpcionMenu> options = section.items().stream()
-                .filter(item -> "fiscal/ncf".equals(item.route()) ? habilitados.contains("SECUENCIAS") && (permisos.contains("secuencias.ver") || permisos.contains("SECUENCIA_VER")) : habilitados.contains(item.module()) && permisos.contains(item.permission()))
+                .filter(item -> "fiscal/ncf".equals(item.route()) ? habilitados.contains("SECUENCIAS") && (permisos.contains("secuencias.ver") || permisos.contains("SECUENCIA_VER")) : "fiscal/impuestos".equals(item.route()) ? habilitados.contains("IMPUESTOS") && (permisos.contains("impuestos.ver") || permisos.contains("IMPUESTO_VER")) : habilitados.contains(item.module()) && permisos.contains(item.permission()))
                 .map(item -> new OpcionMenu(item.title(), item.route(), item.icon()))
                 .toList();
             if (!options.isEmpty()) grupos.add(new GrupoMenu(section.title(), options));
@@ -40,9 +40,7 @@ public class MenuService {
 
         List<OpcionMenu> configuracion = new ArrayList<>();
         agregarSiModulo(permisos,habilitados,configuracion,"TASA_CAMBIO_VER","tasas_cambio.ver","TASAS_CAMBIO","Tasas de cambio","tasas-cambio","EXCHANGE");
-        boolean fiscal=(habilitados.contains("IMPUESTOS")&&(permisos.contains("impuestos.ver")||permisos.contains("IMPUESTO_VER")))
-            ||(habilitados.contains("COMPROBANTES_FISCALES")&&(permisos.contains("comprobantes_fiscales.ver")||permisos.contains("COMPROBANTE_VER")))
-            ;
+        boolean fiscal=habilitados.contains("COMPROBANTES_FISCALES")&&(permisos.contains("comprobantes_fiscales.ver")||permisos.contains("COMPROBANTE_VER"));
         if(fiscal)configuracion.add(new OpcionMenu("Configuración fiscal","configuracion-fiscal","FILE_TEXT_O"));
         agregarSiModulo(permisos,habilitados,configuracion,"CONDICION_PAGO_VER","condiciones_pago.ver","CONDICIONES_PAGO","Condiciones de pago","condiciones-pago","CLOCK");
         if(habilitados.contains("VENTAS")&&(permisos.contains("descuentos_configuracion.ver")||permisos.contains("recargos_configuracion.ver")))

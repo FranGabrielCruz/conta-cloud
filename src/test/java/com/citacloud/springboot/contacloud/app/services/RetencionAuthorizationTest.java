@@ -1,0 +1,14 @@
+package com.citacloud.springboot.contacloud.app.services;
+import com.citacloud.springboot.contacloud.app.dto.RetencionDto.*;import com.citacloud.springboot.contacloud.app.repositories.ReglaRetencionRepository;import com.citacloud.springboot.contacloud.app.mappers.RetencionMapper;import com.citacloud.springboot.contacloud.app.security.TenantPrincipal;
+import org.junit.jupiter.api.*;import org.springframework.context.annotation.*;import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;import org.springframework.security.access.AccessDeniedException;import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;import org.springframework.security.core.context.SecurityContextHolder;import org.springframework.jdbc.core.JdbcTemplate;import java.util.*;
+import static org.assertj.core.api.Assertions.*;import static org.mockito.Mockito.*;
+class RetencionAuthorizationTest {
+ @Configuration @EnableMethodSecurity static class Config {
+  @Bean EmpresaModuloService empresaModuloService(){var m=mock(EmpresaModuloService.class);when(m.habilitado("FISCAL")).thenReturn(true);return m;}
+  @Bean ReglaRetencionRepository repo(){return mock(ReglaRetencionRepository.class);}
+  @Bean RetencionAplicacionService aplicaciones(ReglaRetencionRepository r){return new RetencionAplicacionService(r,mock(JdbcTemplate.class),new RetencionMapper(),mock(AuditoriaService.class));}
+  @Bean RetencionService service(ReglaRetencionRepository r){return new RetencionService(r,new RetencionMapper(),mock(JdbcTemplate.class),mock(AuditoriaService.class),mock(IdempotentOperationService.class));}
+ }
+ @AfterEach void limpiar(){SecurityContextHolder.clearContext();}
+ @Test void backendExigePermisosAntesDeConsultarOEscribir(){var p=new TenantPrincipal(UUID.randomUUID(),UUID.randomUUID(),"TEST","Test","test","",true,Set.of());SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(p,null,p.getAuthorities()));try(var c=new AnnotationConfigApplicationContext(Config.class)){var s=c.getBean(RetencionService.class);UUID id=UUID.randomUUID();assertThatThrownBy(()->s.buscar(new Filtro(null,null,null,"",0,10))).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.obtener(id)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.crear(null)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.actualizar(id,null)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.estado(id,0,false)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->c.getBean(RetencionAplicacionService.class).aplicar(id,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Operacion.COMPRA,id,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Modo.MANUAL,true)).isInstanceOf(AccessDeniedException.class);verifyNoInteractions(c.getBean(ReglaRetencionRepository.class));}}
+}
