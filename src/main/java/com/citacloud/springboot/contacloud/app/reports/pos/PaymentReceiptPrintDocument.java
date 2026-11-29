@@ -8,7 +8,12 @@ import java.util.Objects;
 public record PaymentReceiptPrintDocument(CompanySnapshot company,String receiptNumber,LocalDateTime receiptDateTime,
     CustomerSnapshot customer,String branch,String cashRegister,String operator,String concept,String currency,
     List<PaidDocument> documents,BigDecimal totalApplied,List<PaymentMethod> paymentMethods,BigDecimal totalCollected,
-    BigDecimal previousBalance,BigDecimal amountApplied,BigDecimal remainingBalance,List<String> footer) {
+    BigDecimal previousBalance,BigDecimal amountApplied,BigDecimal remainingBalance,List<String> footer,List<Retention> retentions) {
+    public PaymentReceiptPrintDocument(CompanySnapshot company,String receiptNumber,LocalDateTime receiptDateTime,
+    CustomerSnapshot customer,String branch,String cashRegister,String operator,String concept,String currency,
+    List<PaidDocument> documents,BigDecimal totalApplied,List<PaymentMethod> paymentMethods,BigDecimal totalCollected,
+    BigDecimal previousBalance,BigDecimal amountApplied,BigDecimal remainingBalance,List<String> footer){this(company,receiptNumber,receiptDateTime,customer,branch,cashRegister,operator,concept,currency,documents,totalApplied,paymentMethods,totalCollected,previousBalance,amountApplied,remainingBalance,footer,List.of());}
+    public record Retention(String name,BigDecimal base,BigDecimal rate,BigDecimal amount){public Retention{required(name,200);money(base);money(rate);money(amount);}}
     public record CompanySnapshot(String name,String identification,String address,String phone,String countryCode,String logoObjectKey) {
         public CompanySnapshot(String name,String identification,String address,String phone,String countryCode) {
             this(name,identification,address,phone,countryCode,null);
@@ -29,6 +34,7 @@ public record PaymentReceiptPrintDocument(CompanySnapshot company,String receipt
             if(reference!=null&&(reference.matches("(?is).*(?:cvv|cvc|pin|token|password)\\s*[:=].*")||reference.matches("(?s).*(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d).*")))throw new IllegalArgumentException("Referencia no imprimible");}
     }
     public PaymentReceiptPrintDocument {
+        retentions=retentions==null?List.of():List.copyOf(retentions);if(retentions.size()>100)throw new IllegalArgumentException("Demasiadas retenciones");
         Objects.requireNonNull(company);Objects.requireNonNull(customer);Objects.requireNonNull(receiptDateTime);
         required(receiptNumber,100);optional(branch,150);optional(cashRegister,150);optional(operator,200);optional(concept,1500);
         if(currency==null||!currency.matches("[A-Z]{3}"))throw new IllegalArgumentException("Moneda inválida");

@@ -100,7 +100,7 @@ public final class PhaseTwoNavigation {
             item("e-CF", "fiscal/ecf", "FILE", FISCAL, "fiscal_ecf.ver", "Centro de control y trazabilidad de comprobantes electrónicos."),
             item("Impuestos", "fiscal/impuestos", "MONEY", "IMPUESTOS", "impuestos.ver", "Administra los impuestos utilizados en las operaciones fiscales de la empresa."),
             item("Retenciones", "fiscal/retenciones", "MONEY_WITHDRAW", FISCAL, "fiscal_retenciones.ver", "Administra las reglas de retención utilizadas en las operaciones fiscales de la empresa."),
-            item("606", "fiscal/606", "TABLE", FISCAL, "fiscal_606.ver", placeholder("606")),
+            item("606", "fiscal/606", "TABLE", FISCAL, "fiscal_606.ver", "Consulta, validación y generación fiscal de compras."),
             item("607", "fiscal/607", "TABLE", FISCAL, "fiscal_607.ver", placeholder("607")),
             item("608", "fiscal/608", "TABLE", FISCAL, "fiscal_608.ver", placeholder("608")),
             item("609", "fiscal/609", "TABLE", FISCAL, "fiscal_609.ver", placeholder("609")),

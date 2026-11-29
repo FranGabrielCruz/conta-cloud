@@ -210,7 +210,7 @@ public class CobroClienteRepository {
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,'APPLIED',?,?,?,?,?)
             """,id,factura.getTenantId(),factura.getEmpresaId(),numero,factura.getClienteId(),factura.getClienteNombre(),
             factura.getClienteIdentificacion(),digitos(factura.getClienteIdentificacion()),factura.getSucursalId(),sucursal,
-            factura.getMonedaId(),factura.getMonedaCodigo(),factura.getFecha(),factura.getTotal(),factura.getTotal(),factura.getNota(),
+            factura.getMonedaId(),factura.getMonedaCodigo(),factura.getFecha(),factura.getTotal().subtract(factura.getRetencionesTotal()),factura.getTotal().subtract(factura.getRetencionesTotal()),factura.getNota(),
             id,factura.getId().toString(),factura.getConfirmadaEn(),factura.getConfirmadaPor(),factura.getId());
         return id;
     }

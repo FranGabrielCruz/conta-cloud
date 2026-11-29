@@ -56,7 +56,7 @@ public class FacturaVentaPdfService {
         x.put("confirmedAt",DATE_TIME.format(f.getConfirmadaEn()));x.put("customerName",f.getClienteNombre());
         x.put("customerId",valor(f.getClienteIdentificacion()));x.put("seller",f.getVendedorNombre());x.put("branch",sucursal);
         x.put("currency",f.getMonedaCodigo());x.put("paymentCondition",f.getCondicionPago());
-        x.put("dueDate",f.getVencimiento()==null?null:DATE.format(f.getVencimiento()));x.put("notes",f.getNota());
+        x.put("dueDate",f.getVencimiento()==null?null:DATE.format(f.getVencimiento()));String nota=f.getNota();if(f.getRetencionesTotal()!=null&&f.getRetencionesTotal().signum()>0)nota="RETENCIONES SUFRIDAS: "+String.format(Locale.US,"%,.2f",f.getRetencionesTotal())+" · NETO DEL DOCUMENTO: "+String.format(Locale.US,"%,.2f",f.getTotal().subtract(f.getRetencionesTotal()))+(nota==null?"":"\n"+nota);x.put("notes",nota);
         x.put("status",f.getStatus().name());
         x.put("subtotal",f.getSubtotal());x.put("discount",f.getDescuentoTotal());x.put("surcharge",f.getRecargoTotal());x.put("tax",f.getImpuestoTotal());x.put("total",f.getTotal());x.put("received",f.getRecibido());x.put("change",f.getCambio());
         try{return new ArchivoPdfDto("Factura_"+f.getNumero()+".pdf",JasperExportManager.exportReportToPdf(

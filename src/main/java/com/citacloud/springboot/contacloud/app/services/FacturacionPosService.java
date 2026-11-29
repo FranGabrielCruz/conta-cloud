@@ -21,6 +21,8 @@ import java.util.*;
 
 @Service
 public class FacturacionPosService {
+    private RetencionOperacionService retenciones;
+    @org.springframework.beans.factory.annotation.Autowired public void integrarRetenciones(RetencionOperacionService r){retenciones=r;}
     @org.springframework.beans.factory.annotation.Autowired private EcfOrigenService ecfOrigen;
     private static final int SCALE=4;
     private static final int LIMITE_CLIENTES_POS=5;
@@ -208,6 +210,113 @@ public class FacturacionPosService {
         if(existente.isPresent()){idempotency.complete(p.tenantId(),empresa,operation,input.idempotencia(),"FacturaVenta",existente.get().getId());return resultado(existente.get());}
         if(input.lineas()==null||input.lineas().isEmpty())throw new ReglaNegocioException("Agrega al menos un producto o servicio.");
         if(input.lineas().size()>200)throw new ReglaNegocioException("La factura excede el máximo de 200 líneas.");
+        var calculado=prepararCalculo(input,ctx);var calculos=calculado.lineas();var subtotal=calculado.subtotal();var descuentoTotal=calculado.descuentoTotal();var recargoTotal=calculado.recargoTotal();var impuestos=calculado.impuestos();var total=calculado.total();var descuentoValidado=calculado.descuento();var recargoValidado=calculado.recargo();var cotizacionOrigen=calculado.cotizacion();
+        var retencionesCalculadas=retencionesVenta(input,calculado,ctx,true);BigDecimal neto=retencionesCalculadas.neto();
+        Cliente cliente;LocalDate vencimiento=null;boolean excesoCreditoAutorizado=false;
+        List<AplicacionValidada> cobros;BigDecimal aplicado,cambio,recibido;
+        if(input.ventaCredito()){
+            if(!p.permisos().contains("facturas.facturar_credito"))throw new ReglaNegocioException("No tienes permiso para facturar a crédito.");
+            if(input.clienteId()==null)throw new ReglaNegocioException("Selecciona un cliente habilitado para crédito.");
+            cliente=clientes.bloquear(input.clienteId(),p.tenantId(),empresa).filter(Cliente::isActivo)
+                .orElseThrow(()->new ReglaNegocioException("El cliente seleccionado no está disponible."));
+            excesoCreditoAutorizado=validarClienteCredito(cliente,ctx,total,p.permisos());
+            if(input.aplicaciones()!=null&&!input.aplicaciones().isEmpty())throw new ReglaNegocioException("Una factura a crédito no puede incluir pagos inmediatos.");
+            vencimiento=ctx.sesion.getFechaOperativa().plusDays(cliente.getDiasCredito());
+            cobros=List.of();aplicado=BigDecimal.ZERO.setScale(SCALE);cambio=BigDecimal.ZERO.setScale(SCALE);recibido=BigDecimal.ZERO.setScale(SCALE);
+        }else{
+            cliente=input.clienteId()==null?null:clientes.findByIdAndTenantIdAndEmpresaId(input.clienteId(),p.tenantId(),empresa)
+                .filter(Cliente::isActivo).orElseThrow(()->new RecursoNoEncontradoException("Cliente no encontrado."));
+            cobros=validarAplicaciones(input.aplicaciones(),neto,ctx,p.permisos());
+            aplicado=CobroVentaCalculo.totalAplicado(cobros.stream().map(AplicacionValidada::monto).toList());
+            cambio=CobroVentaCalculo.totalAplicado(cobros.stream().map(AplicacionValidada::cambio).toList());
+            recibido=neto.add(cambio);
+        }
+        String numero=siguienteNumero(p.tenantId(),empresa);
+        FacturaVenta factura=new FacturaVenta(p.tenantId(),empresa,numero,ctx.sesion.getFechaOperativa(),p.usuarioId(),
+            ctx.terminal.getId(),ctx.caja.getId(),ctx.sesion.getId(),ctx.caja.getSucursalId(),ctx.almacen.getId(),
+            cliente==null?null:cliente.getId(),cliente==null?"Consumidor Final":nombreCliente(cliente),cliente==null?null:cliente.getIdentificacion(),
+            p.nombre(),ctx.caja.getMonedaId(),ctx.caja.getMoneda().getCodigoIso(),ctx.caja.getMoneda().getSimbolo(),nota(input.nota()),
+            subtotal,descuentoTotal,impuestos,total,input.ventaCredito()?total:recibido,input.idempotencia());
+        factura.aplicarRecargo(recargoTotal);
+        factura.conservarRetenciones(retencionesCalculadas.retenido());
+        factura.conservarBaseServiciosRetencion(calculos.stream().filter(c->c.producto.getTipo()==TipoProducto.SERVICE).map(c->c.baseImponible).reduce(BigDecimal.ZERO,BigDecimal::add));
+        if(input.ventaCredito())factura.marcarCredito(cliente.getCondicionPagoId(),cliente.getDiasCredito(),vencimiento);
+        documentosPos.conservarEmisor(factura,ctx.caja.getNombre());
+        factura=facturas.saveAndFlush(factura);
+        if(input.ventaCredito())cuentasCobrar.crearCuenta(p.tenantId(),empresa,factura.getId(),cliente.getId(),ctx.caja.getMonedaId(),total,vencimiento);
+        int orden=1;
+        for(CalculoLinea c:calculos){
+            DescuentoVentaInput descriptor=descuentoValidado.descuento();
+            LineaFacturaVenta linea=lineas.saveAndFlush(new LineaFacturaVenta(factura,c.producto,ctx.almacen.getId(),orden++,c.cantidad,
+                c.precio,c.subtotalBruto,c.descuento,c.baseImponible,c.impuesto,c.impuestoMonto,c.total,
+                c.descuento.signum()>0&&descriptor!=null?descriptor.tipo():null,c.descuento.signum()>0&&descriptor!=null?descriptor.valor():null,
+                c.descuento.signum()>0&&descuentoValidado.motivo()!=null?descuentoValidado.motivo().getId():null,
+                c.descuento.signum()>0&&descuentoValidado.motivo()!=null?descuentoValidado.motivo().getNombre():null,
+                c.descuento.signum()>0&&descriptor!=null?descriptor.detalle():null,c.descuento.signum()>0?descuentoValidado.autorizacionId():null,
+                c.descuento.signum()>0?descuentoValidado.autorizadaPor():null,c.descuento.signum()>0?descuentoValidado.autorizadaEn():null));
+            RecargoVentaInput descriptorRecargo=recargoValidado.recargo();if(c.recargo.signum()>0&&descriptorRecargo!=null)linea.aplicarRecargo(c.recargo,c.baseImponible,c.impuestoMonto,c.total,descriptorRecargo.tipo(),descriptorRecargo.valor(),recargoValidado.concepto(),recargoValidado.motivo(),descriptorRecargo.detalle());
+            lineas.saveAndFlush(linea);
+            inventario.vender(factura,linea,c.producto,p.usuarioId());
+        }
+        contabilidad.factura(factura);
+        if(retenciones!=null)retenciones.confirmarVenta(factura.getId(),factura.getFecha(),input.retenciones());
+        if(!input.ventaCredito()){
+            PagoVenta pago=pagos.saveAndFlush(new PagoVenta(factura,aplicado,cambio,p.usuarioId()));
+            int ordenPago=1;
+            for(AplicacionValidada cobro:cobros){
+                AplicacionPagoVenta aplicacion=aplicacionesPago.saveAndFlush(new AplicacionPagoVenta(pago,cobro.metodo,cobro.monto,
+                    cobro.recibido,cobro.cambio,cobro.cuenta==null?null:cobro.cuenta.getId(),cobro.referencia,cobro.banco,ordenPago++));
+                registrarMovimientoCobro(ctx,factura,aplicacion,cobro,p.usuarioId());
+            }
+            if (aplicado.signum()>0) {
+                String recibo="REC-"+String.format(Locale.ROOT,"%06d",cuentasCobrar.siguienteNumero(p.tenantId(),empresa));
+                UUID reciboId=cuentasCobrar.insertarReciboVentaPos(factura,ctx.caja.getSucursal().getNombre(),recibo);
+                cuentasCobrar.conservarImpresionVentaPos(reciboId,p.tenantId(),empresa,ctx.caja.getId());
+                contabilidadCobros.cobro(reciboId,recibo,factura.getFecha(),factura.getMonedaId(),aplicado,aplicado,cobros.stream()
+                    .map(c->new EventoContable.RecursoImporte(c.metodo.isCash()?TipoCuentaDinero.CASH_REGISTER:TipoCuentaDinero.BANK_ACCOUNT,
+                        c.metodo.isCash()?ctx.caja.getId():c.cuenta==null?null:c.cuenta.getId(),c.monto)).toList());
+                auditoria.registrar("CUSTOMER_RECEIPT_CONFIRMED","CobroCliente",reciboId,
+                    "{\"numero\":\""+recibo+"\",\"facturaId\":\""+factura.getId()+"\"}");
+            }
+        }
+        auditoria.registrar("SALES_INVOICE_CONFIRMED","FacturaVenta",factura.getId(),"{\"numero\":\""+numero+"\",\"total\":"+total+
+            ",\"descuento\":"+descuentoTotal+",\"recargo\":"+recargoTotal+",\"ventaCredito\":"+input.ventaCredito()+",\"aplicaciones\":"+cobros.size()+",\"mixto\":"+CobroVentaCalculo.mixto(cobros.size())+"}");
+        if(excesoCreditoAutorizado)auditoria.registrar("SALES_CREDIT_LIMIT_OVERRIDE","FacturaVenta",factura.getId(),
+                "{\"clienteId\":\""+cliente.getId()+"\",\"total\":"+total+"}");
+        descuentos.consumirAutorizacion(descuentoValidado.autorizacionId(),factura.getId());
+        recargos.consumirAutorizacion(recargoValidado.autorizacionId(),factura.getId());
+        if(cotizacionOrigen!=null&&calculos.stream().anyMatch(c->c.cotizacionLineaOrigenId!=null))
+            registrarConversionCotizacion(cotizacionOrigen,factura,calculos,p.usuarioId());
+        ventasGuardadas.completarDesdeFactura(input.ventaGuardadaId(),factura.getId(),p.usuarioId(),ctx.terminal.getId(),p.tenantId(),empresa);
+        contabilidadInventario.costoVenta(factura,lineas.findAllByFacturaIdAndTenantIdAndEmpresaIdOrderByOrden(factura.getId(),p.tenantId(),empresa));
+        idempotency.complete(p.tenantId(),empresa,operation,input.idempotencia(),"FacturaVenta",factura.getId());
+        if(ecfOrigen!=null)ecfOrigen.registrar("FACTURA",factura.getId());
+        return resultado(factura);
+    }
+
+
+
+    @Transactional @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('facturas.cobrar')")
+    public RetencionOperacionDto.Totales vistaPreviaRetencionesVenta(ConfirmarVentaInput input){
+        if(input==null||input.idempotencia()==null||input.lineas()==null||input.lineas().isEmpty()||input.lineas().size()>200)throw new ReglaNegocioException("Prepara las líneas de la venta antes de seleccionar retenciones.");
+        var ctx=contexto(input.token(),true,input.almacenId());return retencionesVenta(input,prepararCalculo(input,ctx),ctx,false);
+    }
+    @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('facturas.cobrar')")
+    public List<RetencionDto.Regla> retencionesVentaAplicables(int pagina,String buscar){return retenciones.aplicablesVenta(pagina,buscar);}
+    private RetencionOperacionDto.Totales retencionesVenta(ConfirmarVentaInput input,CalculoPreparado calculado,ContextoPos ctx,boolean bloquear){
+        if(input.retenciones()==null||input.retenciones().isEmpty())return new RetencionOperacionDto.Totales(calculado.total(),BigDecimal.ZERO,calculado.total(),List.of());
+        if(input.clienteId()==null)throw new ReglaNegocioException("Selecciona un cliente identificado para registrar retenciones sufridas.");
+        if(retenciones==null)throw new ReglaNegocioException("La integración de retenciones no está disponible.");
+        var gravado=calculado.lineas().stream().filter(c->c.impuesto!=null&&c.impuesto.getPorcentaje().signum()>0).map(c->c.baseImponible).reduce(BigDecimal.ZERO,BigDecimal::add);
+        var servicios=calculado.lineas().stream().filter(c->c.producto.getTipo()==TipoProducto.SERVICE).map(c->c.baseImponible).reduce(BigDecimal.ZERO,BigDecimal::add);
+        var propuestas=retenciones.calcularVenta(input.retenciones(),new RetencionDto.Bases(gravado,servicios,calculado.impuestos(),ctx.caja.getMoneda().getDecimales()),calculado.total(),bloquear);
+        var retenido=propuestas.stream().map(RetencionOperacionDto.Propuesta::importe).reduce(BigDecimal.ZERO,BigDecimal::add);
+        return new RetencionOperacionDto.Totales(calculado.total(),retenido,calculado.total().subtract(retenido),propuestas);
+    }
+
+    private record CalculoPreparado(List<CalculoLinea> lineas,BigDecimal subtotal,BigDecimal descuentoTotal,BigDecimal recargoTotal,BigDecimal impuestos,BigDecimal total,DescuentoVentaService.ValidacionConfirmacion descuento,RecargoVentaService.ValidacionConfirmacion recargo,Cotizacion cotizacion){}
+    private CalculoPreparado prepararCalculo(ConfirmarVentaInput input,ContextoPos ctx){
+        var p=TenantContext.principalActual();UUID empresa=EmpresaContext.requerirEmpresaId();
         Cotizacion cotizacionOrigen=null;Map<UUID,LineaCotizacion> lineasCotizacion=new HashMap<>();
         if(input.cotizacionOrigenId()!=null){
             cotizacionOrigen=cotizaciones.bloquear(input.cotizacionOrigenId(),p.tenantId(),empresa)
@@ -266,86 +375,10 @@ public class FacturacionPosService {
         Map<UUID,VistaPreviaRecargoDto.Asignacion> asignacionesRecargo=new HashMap<>();recargoValidado.vista().asignaciones().forEach(x->asignacionesRecargo.put(x.lineaId(),x));
         List<CalculoLinea> calculos=new ArrayList<>();BigDecimal subtotal=BigDecimal.ZERO,descuentoTotal=BigDecimal.ZERO,recargoTotal=BigDecimal.ZERO,impuestos=BigDecimal.ZERO,total=BigDecimal.ZERO;
         for(CalculoLinea base:calculosBase){VistaPreviaDescuentoDto.Asignacion a=asignaciones.get(base.lineaId);VistaPreviaRecargoDto.Asignacion r=asignacionesRecargo.get(base.lineaId);if(a==null||r==null)throw new ReglaNegocioException("No fue posible reconciliar los ajustes de la venta.");CalculoLinea c=new CalculoLinea(base.lineaId,base.producto,base.cantidad,base.precio,a.subtotalBruto(),a.descuento(),r.recargo(),r.baseImponible(),base.impuesto,r.impuesto(),r.total(),base.cotizacionLineaOrigenId);calculos.add(c);subtotal=subtotal.add(c.subtotalBruto);descuentoTotal=descuentoTotal.add(c.descuento);recargoTotal=recargoTotal.add(c.recargo);impuestos=impuestos.add(c.impuestoMonto);total=total.add(c.total);}
-        Cliente cliente;LocalDate vencimiento=null;boolean excesoCreditoAutorizado=false;
-        List<AplicacionValidada> cobros;BigDecimal aplicado,cambio,recibido;
-        if(input.ventaCredito()){
-            if(!p.permisos().contains("facturas.facturar_credito"))throw new ReglaNegocioException("No tienes permiso para facturar a crédito.");
-            if(input.clienteId()==null)throw new ReglaNegocioException("Selecciona un cliente habilitado para crédito.");
-            cliente=clientes.bloquear(input.clienteId(),p.tenantId(),empresa).filter(Cliente::isActivo)
-                .orElseThrow(()->new ReglaNegocioException("El cliente seleccionado no está disponible."));
-            excesoCreditoAutorizado=validarClienteCredito(cliente,ctx,total,p.permisos());
-            if(input.aplicaciones()!=null&&!input.aplicaciones().isEmpty())throw new ReglaNegocioException("Una factura a crédito no puede incluir pagos inmediatos.");
-            vencimiento=ctx.sesion.getFechaOperativa().plusDays(cliente.getDiasCredito());
-            cobros=List.of();aplicado=BigDecimal.ZERO.setScale(SCALE);cambio=BigDecimal.ZERO.setScale(SCALE);recibido=BigDecimal.ZERO.setScale(SCALE);
-        }else{
-            cliente=input.clienteId()==null?null:clientes.findByIdAndTenantIdAndEmpresaId(input.clienteId(),p.tenantId(),empresa)
-                .filter(Cliente::isActivo).orElseThrow(()->new RecursoNoEncontradoException("Cliente no encontrado."));
-            cobros=validarAplicaciones(input.aplicaciones(),total,ctx,p.permisos());
-            aplicado=CobroVentaCalculo.totalAplicado(cobros.stream().map(AplicacionValidada::monto).toList());
-            cambio=CobroVentaCalculo.totalAplicado(cobros.stream().map(AplicacionValidada::cambio).toList());
-            recibido=total.add(cambio);
-        }
-        String numero=siguienteNumero(p.tenantId(),empresa);
-        FacturaVenta factura=new FacturaVenta(p.tenantId(),empresa,numero,ctx.sesion.getFechaOperativa(),p.usuarioId(),
-            ctx.terminal.getId(),ctx.caja.getId(),ctx.sesion.getId(),ctx.caja.getSucursalId(),ctx.almacen.getId(),
-            cliente==null?null:cliente.getId(),cliente==null?"Consumidor Final":nombreCliente(cliente),cliente==null?null:cliente.getIdentificacion(),
-            p.nombre(),ctx.caja.getMonedaId(),ctx.caja.getMoneda().getCodigoIso(),ctx.caja.getMoneda().getSimbolo(),nota(input.nota()),
-            subtotal,descuentoTotal,impuestos,total,input.ventaCredito()?total:recibido,input.idempotencia());
-        factura.aplicarRecargo(recargoTotal);
-        if(input.ventaCredito())factura.marcarCredito(cliente.getCondicionPagoId(),cliente.getDiasCredito(),vencimiento);
-        documentosPos.conservarEmisor(factura,ctx.caja.getNombre());
-        factura=facturas.saveAndFlush(factura);
-        if(input.ventaCredito())cuentasCobrar.crearCuenta(p.tenantId(),empresa,factura.getId(),cliente.getId(),ctx.caja.getMonedaId(),total,vencimiento);
-        int orden=1;
-        for(CalculoLinea c:calculos){
-            DescuentoVentaInput descriptor=descuentoValidado.descuento();
-            LineaFacturaVenta linea=lineas.saveAndFlush(new LineaFacturaVenta(factura,c.producto,ctx.almacen.getId(),orden++,c.cantidad,
-                c.precio,c.subtotalBruto,c.descuento,c.baseImponible,c.impuesto,c.impuestoMonto,c.total,
-                c.descuento.signum()>0&&descriptor!=null?descriptor.tipo():null,c.descuento.signum()>0&&descriptor!=null?descriptor.valor():null,
-                c.descuento.signum()>0&&descuentoValidado.motivo()!=null?descuentoValidado.motivo().getId():null,
-                c.descuento.signum()>0&&descuentoValidado.motivo()!=null?descuentoValidado.motivo().getNombre():null,
-                c.descuento.signum()>0&&descriptor!=null?descriptor.detalle():null,c.descuento.signum()>0?descuentoValidado.autorizacionId():null,
-                c.descuento.signum()>0?descuentoValidado.autorizadaPor():null,c.descuento.signum()>0?descuentoValidado.autorizadaEn():null));
-            RecargoVentaInput descriptorRecargo=recargoValidado.recargo();if(c.recargo.signum()>0&&descriptorRecargo!=null)linea.aplicarRecargo(c.recargo,c.baseImponible,c.impuestoMonto,c.total,descriptorRecargo.tipo(),descriptorRecargo.valor(),recargoValidado.concepto(),recargoValidado.motivo(),descriptorRecargo.detalle());
-            lineas.saveAndFlush(linea);
-            inventario.vender(factura,linea,c.producto,p.usuarioId());
-        }
-        if(!input.ventaCredito()){
-            PagoVenta pago=pagos.saveAndFlush(new PagoVenta(factura,aplicado,cambio,p.usuarioId()));
-            int ordenPago=1;
-            for(AplicacionValidada cobro:cobros){
-                AplicacionPagoVenta aplicacion=aplicacionesPago.saveAndFlush(new AplicacionPagoVenta(pago,cobro.metodo,cobro.monto,
-                    cobro.recibido,cobro.cambio,cobro.cuenta==null?null:cobro.cuenta.getId(),cobro.referencia,cobro.banco,ordenPago++));
-                registrarMovimientoCobro(ctx,factura,aplicacion,cobro,p.usuarioId());
-            }
-            if (aplicado.signum()>0) {
-                String recibo="REC-"+String.format(Locale.ROOT,"%06d",cuentasCobrar.siguienteNumero(p.tenantId(),empresa));
-                UUID reciboId=cuentasCobrar.insertarReciboVentaPos(factura,ctx.caja.getSucursal().getNombre(),recibo);
-                cuentasCobrar.conservarImpresionVentaPos(reciboId,p.tenantId(),empresa,ctx.caja.getId());
-                contabilidadCobros.cobro(reciboId,recibo,factura.getFecha(),factura.getMonedaId(),aplicado,aplicado,cobros.stream()
-                    .map(c->new EventoContable.RecursoImporte(c.metodo.isCash()?TipoCuentaDinero.CASH_REGISTER:TipoCuentaDinero.BANK_ACCOUNT,
-                        c.metodo.isCash()?ctx.caja.getId():c.cuenta==null?null:c.cuenta.getId(),c.monto)).toList());
-                auditoria.registrar("CUSTOMER_RECEIPT_CONFIRMED","CobroCliente",reciboId,
-                    "{\"numero\":\""+recibo+"\",\"facturaId\":\""+factura.getId()+"\"}");
-            }
-        }
-        auditoria.registrar("SALES_INVOICE_CONFIRMED","FacturaVenta",factura.getId(),"{\"numero\":\""+numero+"\",\"total\":"+total+
-            ",\"descuento\":"+descuentoTotal+",\"recargo\":"+recargoTotal+",\"ventaCredito\":"+input.ventaCredito()+",\"aplicaciones\":"+cobros.size()+",\"mixto\":"+CobroVentaCalculo.mixto(cobros.size())+"}");
-        if(excesoCreditoAutorizado)auditoria.registrar("SALES_CREDIT_LIMIT_OVERRIDE","FacturaVenta",factura.getId(),
-                "{\"clienteId\":\""+cliente.getId()+"\",\"total\":"+total+"}");
-        descuentos.consumirAutorizacion(descuentoValidado.autorizacionId(),factura.getId());
-        recargos.consumirAutorizacion(recargoValidado.autorizacionId(),factura.getId());
-        if(cotizacionOrigen!=null&&calculos.stream().anyMatch(c->c.cotizacionLineaOrigenId!=null))
-            registrarConversionCotizacion(cotizacionOrigen,factura,calculos,p.usuarioId());
-        ventasGuardadas.completarDesdeFactura(input.ventaGuardadaId(),factura.getId(),p.usuarioId(),ctx.terminal.getId(),p.tenantId(),empresa);
-        contabilidad.factura(factura);
-        contabilidadInventario.costoVenta(factura,lineas.findAllByFacturaIdAndTenantIdAndEmpresaIdOrderByOrden(factura.getId(),p.tenantId(),empresa));
-        idempotency.complete(p.tenantId(),empresa,operation,input.idempotencia(),"FacturaVenta",factura.getId());
-        if(ecfOrigen!=null)ecfOrigen.registrar("FACTURA",factura.getId());
-        return resultado(factura);
+        return new CalculoPreparado(calculos,subtotal,descuentoTotal,recargoTotal,impuestos,total,descuentoValidado,recargoValidado,cotizacionOrigen);
     }
 
-    private static String fingerprint(ConfirmarVentaInput i){return CommandFingerprint.sha256(new Object[]{i.token(),i.almacenId(),i.clienteId(),i.nota(),i.ventaGuardadaId(),i.descuento(),i.recargo(),i.cotizacionOrigenId(),i.ventaCredito(),i.lineas(),i.aplicaciones()});}
+    private static String fingerprint(ConfirmarVentaInput i){var legado=new Object[]{i.token(),i.almacenId(),i.clienteId(),i.nota(),i.ventaGuardadaId(),i.descuento(),i.recargo(),i.cotizacionOrigenId(),i.ventaCredito(),i.lineas(),i.aplicaciones()};return i.retenciones()==null||i.retenciones().isEmpty()?CommandFingerprint.sha256(legado):CommandFingerprint.sha256(new Object[]{legado,i.retenciones()});}
 
     private boolean validarClienteCredito(Cliente cliente,ContextoPos ctx,BigDecimal total,Set<String> permisos){
         if(cliente.getCondicionPago()==null||!cliente.getCondicionPago().isActivo()

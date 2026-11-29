@@ -20,7 +20,8 @@ class PaymentReceiptSnapshotTest {
         jdbc.execute("CREATE TABLE empresas(id UUID,tenant_id UUID,nombre VARCHAR,identificacion_fiscal VARCHAR,pais_codigo VARCHAR,zona_horaria VARCHAR,logo_object_key VARCHAR)");
         jdbc.execute("CREATE TABLE datos_empresa(empresa_id UUID,nombre_comercial VARCHAR,direccion VARCHAR,telefono VARCHAR)");
         jdbc.execute("CREATE TABLE cajas(tenant_id UUID,empresa_id UUID,sucursal_id UUID,id UUID,nombre VARCHAR,UNIQUE(tenant_id,empresa_id,sucursal_id,id))");
-        jdbc.execute("CREATE TABLE customer_receipt(id UUID,tenant_id UUID,empresa_id UUID,branch_id UUID,status VARCHAR)");
+        jdbc.execute("CREATE TABLE customer_receipt(id UUID,tenant_id UUID,empresa_id UUID,branch_id UUID,status VARCHAR,pos_invoice_id UUID)");
+        jdbc.execute("CREATE TABLE retencion_aplicada(tenant_id UUID,empresa_id UUID,origen_tipo VARCHAR,origen_id UUID,documento_id UUID,regla_id UUID,nombre_snapshot VARCHAR,base_importe NUMERIC(19,4),tasa_snapshot NUMERIC(19,6),importe NUMERIC(19,4))");
         jdbc.execute("CREATE TABLE billing_print_jobs(document_type VARCHAR CONSTRAINT ck_billing_print_document_type CHECK(document_type IN ('SALES_INVOICE','SALES_RETURN')))");
         jdbc.execute("CREATE TABLE customer_receipt_payment(customer_receipt_id UUID,tenant_id UUID,empresa_id UUID,method_name VARCHAR,amount NUMERIC(19,2),reference VARCHAR,method_type VARCHAR,line_order INT)");
         migrationConnection=ds.getConnection();ScriptUtils.executeSqlScript(migrationConnection,new ClassPathResource("db/migration/V103__impresion_pos_recibos_cobro.sql"));
@@ -39,6 +40,16 @@ class PaymentReceiptSnapshotTest {
         jdbc.update("UPDATE empresas SET nombre='NUEVO'");jdbc.update("UPDATE customer_receipt_payment SET amount=1,reference='CAMBIO'");
         snapshots.conservar(receipt(),tenant,company,cash,BigDecimal.ZERO,BigDecimal.ZERO);
         assertThat(snapshots.obtener(id,tenant,company).json()).isEqualTo(first.json());assertThat(snapshots.documento(first)).isEqualTo(d);
+    }
+    @Test void retencionesSeConservanEnSnapshotSinMezclarEmpresas(){
+        jdbc.update("INSERT INTO retencion_aplicada VALUES(?,?,'COBRO',?,?,?,'ISR histórico',10000,10,1000)",tenant,company,id,UUID.randomUUID(),UUID.randomUUID());
+        jdbc.update("INSERT INTO retencion_aplicada VALUES(?,?,'COBRO',?,?,?,'Ajena',10000,20,2000)",UUID.randomUUID(),company,id,UUID.randomUUID(),UUID.randomUUID());
+        snapshots.conservar(receipt(),tenant,company,cash,new BigDecimal("12500"),new BigDecimal("4000"));
+        var almacenado=snapshots.obtener(id,tenant,company);var d=snapshots.documento(almacenado);
+        assertThat(d.retentions()).singleElement().satisfies(r->{assertThat(r.name()).isEqualTo("ISR histórico");assertThat(r.amount()).isEqualByComparingTo("1000");});
+        assertThat(d.totalCollected()).isEqualByComparingTo("7500");assertThat(d.amountApplied()).isEqualByComparingTo("8500");
+        jdbc.update("UPDATE retencion_aplicada SET importe=1");snapshots.conservar(receipt(),tenant,company,cash,BigDecimal.ZERO,BigDecimal.ZERO);
+        assertThat(snapshots.obtener(id,tenant,company).json()).isEqualTo(almacenado.json());
     }
     @Test void noCruzaTenantEmpresaNiSucursal(){assertThat(snapshots.obtener(id,UUID.randomUUID(),company)).isNull();assertThat(snapshots.obtener(id,tenant,UUID.randomUUID())).isNull();jdbc.update("UPDATE cajas SET sucursal_id=?",UUID.randomUUID());assertThatThrownBy(()->snapshots.conservar(receipt(),tenant,company,cash,null,null)).isInstanceOf(RecursoNoEncontradoException.class);}
     @Test void migracionAdmiteNuevoTipoYConservaAnteriores(){for(String t:List.of("SALES_INVOICE","SALES_RETURN","PAYMENT_RECEIPT"))jdbc.update("INSERT INTO billing_print_jobs VALUES(?)",t);assertThatThrownBy(()->jdbc.update("INSERT INTO billing_print_jobs VALUES('PDF')")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);}

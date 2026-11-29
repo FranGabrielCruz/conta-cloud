@@ -12,12 +12,12 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
 import jakarta.annotation.security.PermitAll;
 
-@Route(value = "fiscal/606", layout = MainLayout.class)
+@Route(value = "fiscal/607", layout = MainLayout.class)
 
 
 
 
-@RouteAlias(value = "fiscal/607", layout = MainLayout.class)
+
 @RouteAlias(value = "fiscal/608", layout = MainLayout.class)
 @RouteAlias(value = "fiscal/609", layout = MainLayout.class)
 @RouteAlias(value = "fiscal/it-1", layout = MainLayout.class)

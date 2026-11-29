@@ -1649,3 +1649,35 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 
 /* Retenciones: descripción a todo el ancho tras las dos filas principales. */
 .cc-retention-detail > .cc-detail-grid > .cc-detail-field:last-child { grid-column: 1 / -1; }
+
+.cc-606-filtros { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; width:100%; }
+@media(max-width:900px){.cc-606-filtros {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:600px){.cc-606-filtros {grid-template-columns:minmax(0,1fr);}}
+
+/* 606: una superficie de resumen y las operaciones como área principal. */
+.cc-fiscal-606 { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; max-width:none; align-items:start; }
+.cc-fiscal-606 > * { grid-column:1 / -1; min-width:0; width:100%; box-sizing:border-box; }
+.cc-fiscal-606 > .cc-page-header { grid-column:1; grid-row:1; }
+.cc-fiscal-606 > .cc-606-header-actions { grid-column:2; grid-row:1; display:flex; gap:8px; width:auto; justify-self:end; }
+.cc-fiscal-606 > .cc-606-filtros { grid-row:2; align-items:end; }
+.cc-606-filtros > * { width:100%; min-width:0; }
+.cc-606-summary { padding:18px 20px; border:1px solid var(--lumo-contrast-10pct); border-radius:12px; background:var(--lumo-base-color); }
+.cc-606-summary h2, .cc-606-operations h2 { margin:0 0 14px; font-size:.9rem; font-weight:650; letter-spacing:.025em; }
+.cc-606-indicators { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px 20px; }
+.cc-606-indicator { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.cc-606-indicator-label, .cc-606-process > span:first-child { color:var(--lumo-secondary-text-color); font-size:.8rem; }
+.cc-606-indicator-value { font-size:clamp(1rem,1.3vw,1.25rem); font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; max-width:100%; }
+.cc-606-indicator [theme~="badge"] { font-size:.82rem; white-space:normal!important; align-self:flex-start; }
+.cc-606-process { display:flex; align-items:center; gap:12px; margin-top:16px; padding-top:12px; border-top:1px solid var(--lumo-contrast-5pct); }
+.cc-606-context { display:block; color:var(--lumo-secondary-text-color); font-size:.85rem; margin-bottom:8px; }
+.cc-606-context:empty { display:none; }
+.cc-606-operations { overflow:hidden; }
+.cc-606-operations vaadin-grid { width:100%; min-width:0; }
+.cc-606-validation { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-left:3px solid var(--lumo-success-color); border-radius:6px; background:var(--lumo-success-color-10pct); color:var(--lumo-success-text-color); font-size:.9rem; }
+.cc-606-validation-error { border-left-color:var(--lumo-error-color); background:var(--lumo-error-color-10pct); color:var(--lumo-error-text-color); }
+.cc-606-validation-warning { border-left-color:var(--lumo-warning-color,#e5a000); background:var(--lumo-warning-color-10pct,#fff8df); color:var(--lumo-warning-text-color,#715000); }
+.cc-606-note { margin:0; color:var(--lumo-secondary-text-color); font-size:.82rem; }
+.cc-fiscal-606[aria-busy="true"] .cc-606-summary, .cc-fiscal-606[aria-busy="true"] .cc-606-operations, .cc-fiscal-606[aria-busy="true"] .cc-606-validation { opacity:.55; }
+@media(max-width:1100px) { .cc-606-indicators { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:600px) { .cc-fiscal-606 { grid-template-columns:minmax(0,1fr); gap:12px; } .cc-fiscal-606 > .cc-606-header-actions { grid-column:1; grid-row:2; } .cc-fiscal-606 > .cc-606-filtros { grid-row:3; } .cc-606-indicators { grid-template-columns:repeat(2,minmax(0,1fr)); } .cc-606-summary { padding:14px; } }
+@media(max-width:380px) { .cc-606-indicators { grid-template-columns:minmax(0,1fr); } }

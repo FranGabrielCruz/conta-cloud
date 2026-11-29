@@ -2,7 +2,10 @@ package com.citacloud.springboot.contacloud.app.dto;
 import java.util.*;
 public record ConfirmarVentaInput(String token,UUID almacenId,UUID clienteId,String nota,UUID idempotencia,UUID ventaGuardadaId,
                                   DescuentoVentaInput descuento,RecargoVentaInput recargo,UUID cotizacionOrigenId,boolean ventaCredito,
-                                  List<LineaVentaInput> lineas,List<AplicacionCobroInput> aplicaciones){
+                                  List<LineaVentaInput> lineas,List<AplicacionCobroInput> aplicaciones,List<RetencionOperacionDto.ReglaSeleccionada> retenciones){
+    public ConfirmarVentaInput(String token,UUID almacenId,UUID clienteId,String nota,UUID idempotencia,UUID ventaGuardadaId,
+                                  DescuentoVentaInput descuento,RecargoVentaInput recargo,UUID cotizacionOrigenId,boolean ventaCredito,
+                                  List<LineaVentaInput> lineas,List<AplicacionCobroInput> aplicaciones){this(token,almacenId,clienteId,nota,idempotencia,ventaGuardadaId,descuento,recargo,cotizacionOrigenId,ventaCredito,lineas,aplicaciones,List.of());}
     public ConfirmarVentaInput(String token,UUID almacenId,UUID clienteId,String nota,UUID idempotencia,UUID ventaGuardadaId,
                                List<LineaVentaInput> lineas,List<AplicacionCobroInput> aplicaciones){
         this(token,almacenId,clienteId,nota,idempotencia,ventaGuardadaId,null,null,null,false,lineas,aplicaciones);

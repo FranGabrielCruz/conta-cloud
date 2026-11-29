@@ -53,7 +53,7 @@ public class FacturaPosDocumentoService {
         List<PosInvoiceDocument.AmountLine> medios=pagos.findByFacturaIdAndTenantIdAndEmpresaId(f.getId(),f.getTenantId(),f.getEmpresaId())
                 .map(p->aplicaciones.findAllByPagoIdAndTenantIdAndEmpresaIdOrderByLineOrder(p.getId(),f.getTenantId(),f.getEmpresaId()).stream()
                 .map(a->new PosInvoiceDocument.AmountLine(a.getNombreMetodo(),a.getMonto())).toList()).orElse(List.of());
-        List<String> footer=new ArrayList<>();footer.add("Gracias por su compra");footer.add("Conserve este comprobante");
+        List<String> footer=new ArrayList<>();if(f.getRetencionesTotal()!=null&&f.getRetencionesTotal().signum()>0){footer.add("Retenciones sufridas: "+f.getMonedaCodigo()+" "+InvoiceFormats.amount(f.getRetencionesTotal()));footer.add("Neto del documento: "+f.getMonedaCodigo()+" "+InvoiceFormats.amount(f.getTotal().subtract(f.getRetencionesTotal())));}footer.add("Gracias por su compra");footer.add("Conserve este comprobante");
         if(f.getNota()!=null&&!f.getNota().isBlank()) {
             String note=f.getNota();for(int i=0;i<note.length();i+=300)footer.add(note.substring(i,Math.min(i+300,note.length())));
         }

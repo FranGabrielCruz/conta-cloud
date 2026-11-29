@@ -183,11 +183,12 @@ public final class RecibosCobrosDialog extends Dialog {
         customer.addValueChangeListener(e -> { invoicePagination.reset(); lines.clear(); invoices.setItems(lines);
             if (e.getValue() != null) loadInvoices(e.getValue(), 0, invoices, lines, received, invoicePagination); });
 
+        RetencionesCobroSection retenciones=new RetencionesCobroSection(service,()->lines.stream().filter(x->x.amount.signum()>0).map(x->new CobroClienteInput.AplicacionFactura(x.invoice.cuentaCobrarId(),x.invoice.facturaId(),x.amount)).toList(),retenido->received.setValue(lines.stream().map(x->x.amount).reduce(BigDecimal.ZERO,BigDecimal::add).subtract(retenido)),id->lines.stream().filter(x->x.invoice.facturaId().equals(id)).map(x->x.invoice.numero()).findFirst().orElse("Factura seleccionada"));
         HorizontalLayout top = new HorizontalLayout(customer, date, currency);
         top.setWidthFull(); top.expand(customer); top.setAlignItems(FlexComponent.Alignment.END);
         HorizontalLayout extra = new HorizontalLayout(received, reference); extra.setWidthFull(); extra.expand(reference);
         VerticalLayout content = new VerticalLayout(top, new H4("FACTURAS PENDIENTES"), invoices,
-                invoicePagination, extra, observation);
+                invoicePagination, retenciones, extra, observation);
         content.setPadding(false); content.setSpacing(false);
         dialog.add(content);
         Button confirm = new AppActionButton(ActionType.COLLECT, ButtonSize.MAIN, "Cobrar", e -> {
@@ -196,13 +197,14 @@ public final class RecibosCobrosDialog extends Dialog {
             }
             List<CobroClienteInput.AplicacionFactura> apps = lines.stream().filter(x -> x.amount.signum() > 0)
                     .map(x -> new CobroClienteInput.AplicacionFactura(x.invoice.cuentaCobrarId(), x.invoice.facturaId(), x.amount)).toList();
+            List<RetencionOperacionDto.ParaCobro> seleccionadas;try{seleccionadas=retenciones.seleccionadas();}catch(RuntimeException ex){UiErrorHandler.show(ex,"Revisa las retenciones del cobro.");return;}
             PosPaymentDialog[] paymentHolder = new PosPaymentDialog[1];
             PosPaymentDialog payment = new PosPaymentDialog(scale(received.getValue()), terminal.monedaCodigo(),
                     pos.metodosPago(), pos.cuentasBancarias(), methods -> {
                 try {
                     CobroClienteResultadoDto result = service.confirmar(new CobroClienteInput(customer.getValue().id(),
                             service.monedaBase(), terminal.sucursalId(), date.getValue(), scale(received.getValue()), reference.getValue(),
-                            observation.getValue(), terminal.cajaId(), terminal.sesionCajaId(), idempotency, apps, methods));
+                            observation.getValue(), terminal.cajaId(), terminal.sesionCajaId(), idempotency, apps, methods, seleccionadas));
                     paymentHolder[0].close(); dialog.close(); reloadFirst(); imprimirConfirmado(result.id(),idempotency);
                     Notification.show("Recibo " + result.numero() + " confirmado.");
                 } catch (RuntimeException ex) { paymentHolder[0].reactivarConfirmacion(); UiErrorHandler.show(ex,"No fue posible confirmar el recibo."); }
@@ -244,6 +246,7 @@ public final class RecibosCobrosDialog extends Dialog {
                     new Div(new Span("Recibido: " + money(x.moneda(), x.recibido()) + " · Aplicado: " + money(x.moneda(), x.aplicado())
                             + " · Disponible: " + money(x.moneda(), x.disponible()))));
             dialog.add(new VerticalLayout(summary, new H4("APLICACIONES"), apps, new H4("MEDIOS DE PAGO"), methods));
+            var historicas=service.retencionesHistoricas(x.id());if(!historicas.isEmpty()){var ret=new Grid<RetencionOperacionDto.Historica>(RetencionOperacionDto.Historica.class,false);ret.setAllRowsVisible(true);ret.addColumn(RetencionOperacionDto.Historica::nombre).setHeader("Retención");ret.addColumn(h->money(x.moneda(),h.importe())).setHeader("Importe");ret.addColumn(h->h.revertida()?"Revertida":"Aplicada").setHeader("Estado");ret.setItems(historicas);dialog.add(new H4("RETENCIONES"),ret);}
             Button pdf = botonImprimir(x.id());
             pdf.setVisible(hasPermission("recibos.imprimir"));
             Button apply = new AppActionButton(ActionType.APPLY_CREDIT, ButtonSize.MAIN, "Aplicar saldo disponible", e -> openApply(dialog, x));

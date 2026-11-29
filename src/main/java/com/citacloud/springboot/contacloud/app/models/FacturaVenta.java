@@ -7,6 +7,11 @@ import java.util.UUID;
 
 @Entity @Table(name="sales_invoice")
 public class FacturaVenta {
+    @Column(name="retenciones_total",nullable=false,precision=19,scale=4) private BigDecimal retencionesTotal=BigDecimal.ZERO;
+    public BigDecimal getRetencionesTotal(){return retencionesTotal;}
+    public void conservarRetenciones(BigDecimal importe){if(importe==null||importe.signum()<0||importe.compareTo(total)>=0)throw new IllegalArgumentException("Retenciones fuera del total");retencionesTotal=importe;if("Contado".equals(condicionPago))cambio=recibido.subtract(total.subtract(importe));}
+    @Column(name="retencion_servicios_snapshot",precision=19,scale=4) private BigDecimal serviciosRetencion;
+    public void conservarBaseServiciosRetencion(BigDecimal base){if(base==null||base.signum()<0)throw new IllegalArgumentException("Base de servicios inválida");serviciosRetencion=base;}
     @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;
     @Column(name="tenant_id",nullable=false,updatable=false) private UUID tenantId;
     @Column(name="empresa_id",nullable=false,updatable=false) private UUID empresaId;

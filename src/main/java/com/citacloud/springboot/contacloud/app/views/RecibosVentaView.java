@@ -128,6 +128,7 @@ public class RecibosVentaView extends VerticalLayout implements BeforeEnterObser
         if(r.disponible().signum()>0)totals.field("Disponible",importe(r.moneda(),r.disponible()));
         var cuerpo=new VerticalLayout(info,new H4("DOCUMENTOS PAGADOS"),aplicaciones,new H4("FORMAS DE PAGO"),medios,totals);
         cuerpo.setPadding(false);cuerpo.addClassName("cc-receipt-detail");
+        var retenciones=d.retentions();if(!retenciones.isEmpty()){var ret=new AppGrid<com.citacloud.springboot.contacloud.app.reports.pos.PaymentReceiptPrintDocument.Retention>(com.citacloud.springboot.contacloud.app.reports.pos.PaymentReceiptPrintDocument.Retention.class);ret.addColumn(h->h.name()).setHeader("Retención");ret.addColumn(h->importe(r.moneda(),h.base())).setHeader("Base");ret.addColumn(h->h.rate()+" %").setHeader("Tasa");ret.addColumn(h->importe(r.moneda(),h.amount())).setHeader("Importe");ret.addColumn(h->r.estado()==EstadoReciboCliente.VOIDED?"Revertida":"Aplicada").setHeader("Estado");ret.setItems(retenciones);cuerpo.add(new H4("RETENCIONES"),ret);var retenido=retenciones.stream().map(h->h.amount()).reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add);totals.field("Retenciones del recibo",importe(r.moneda(),retenido)).field("Total liquidado al emitir",importe(r.moneda(),d.totalApplied().add(retenido)));}
         String ref=PaymentReceiptSnapshotRepository.safeReference(r.referencia(),null);
         if(ref!=null||r.observacion()!=null&&!r.observacion().isBlank()){
             var adicional=new AppDetailSection("INFORMACIÓN ADICIONAL");

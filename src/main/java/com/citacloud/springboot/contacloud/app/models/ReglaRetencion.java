@@ -13,6 +13,11 @@ public class ReglaRetencion {
  @Enumerated(EnumType.STRING) @Column(nullable=false,length=30) private Base base;
  @Enumerated(EnumType.STRING) @Column(nullable=false,length=30) private Aplicacion aplicacion;
  @Enumerated(EnumType.STRING) @Column(nullable=false,length=20) private Direccion direccion;
+ @Enumerated(EnumType.STRING) @Column(length=20) private Momento momento;
+ @Enumerated(EnumType.STRING) @Column(name="politica_parcial",length=20) private PoliticaParcial politicaParcial;
+ public Momento getMomento(){return momento;}public PoliticaParcial getPoliticaParcial(){return politicaParcial;}public void momento(Momento m,PoliticaParcial politica){momento=m;politicaParcial=politica;}
+ @Column(length=2) private String conceptoIsr;
+ public String getConceptoIsr(){return conceptoIsr;} public void conceptoIsr(String valor){conceptoIsr=valor;}
  @Column(length=1000) private String descripcion;
  @Column(nullable=false) private boolean activa;
  @Column(nullable=false) private boolean protegida;

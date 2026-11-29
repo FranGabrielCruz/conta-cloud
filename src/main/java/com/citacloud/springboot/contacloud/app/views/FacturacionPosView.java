@@ -92,6 +92,8 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
     private final Span impuestos = new Span("0.00");
     private final Span total = new Span("0.00");
     private final Div resumen = new Div();
+    private final List<RetencionOperacionDto.ReglaSeleccionada> retencionesSeleccionadas=new ArrayList<>();
+    private List<RetencionOperacionDto.Propuesta> retencionesCalculadas=List.of();
     private final TextArea observacion = new TextArea("Observación interna");
     private boolean preparandoCobro;
     private final PosNumericKeypad tecladoNumerico = new PosNumericKeypad();
@@ -998,6 +1000,7 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
     private void refrescar() { grid.setItems(filas); actualizarTotales(); actualizarEstadoLimpiar(); }
 
     private void actualizarTotales() {
+        retencionesSeleccionadas.clear();retencionesCalculadas=List.of();
         BigDecimal base = BigDecimal.ZERO, tax = BigDecimal.ZERO, grand = BigDecimal.ZERO, discount = BigDecimal.ZERO;
         for (Fila fila : filas) {
             base = base.add(fila.base());
@@ -1024,7 +1027,31 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
             resumen.add(filaDescuento);
         }
         if (recargoVenta.signum() > 0) resumen.add(filaResumen("Recargo", recargo));
-        resumen.add(filaResumen("ITBIS", impuestos), filaResumen("TOTAL", total));
+        resumen.add(filaResumen("ITBIS", impuestos));
+        agregarRetencionesResumen();
+        resumen.add(filaResumen("TOTAL FACTURA", total));
+        if(!retencionesCalculadas.isEmpty())resumen.add(filaResumen("NETO A COBRAR",new Span(moneda(totalActualVenta().subtract(totalRetencionesVenta())))));
+    }
+
+
+    private BigDecimal totalRetencionesVenta(){return retencionesCalculadas.stream().map(RetencionOperacionDto.Propuesta::importe).reduce(BigDecimal.ZERO,BigDecimal::add);}
+    private ConfirmarVentaInput entradaRetencionesVenta(List<RetencionOperacionDto.ReglaSeleccionada> seleccion){return new ConfirmarVentaInput(token,terminal.almacenId(),clienteSeleccionado==null?null:clienteSeleccionado.id(),observacion.getValue(),idempotencia,ventaGuardadaActivaId,descuentoActual,recargoActual,cotizacionOrigenId,false,filas.stream().map(f->new LineaVentaInput(f.lineaId,f.id,f.cantidad,f.precio,f.cotizacionLineaOrigenId,f.descuento)).toList(),List.of(),List.copyOf(seleccion));}
+    private void agregarRetencionesResumen(){
+        if(!puede("fiscal_retenciones.aplicar")&&retencionesCalculadas.isEmpty())return;
+        var seccion=new Div();seccion.addClassName("cc-pos-retenciones");seccion.add(new H4("RETENCIONES"));
+        if(puede("fiscal_retenciones.aplicar"))seccion.add(new AppActionButton(ActionType.NEW,ButtonSize.MAIN,"Agregar retención sufrida",e->seleccionarRetencionVenta()));
+        if(!retencionesCalculadas.isEmpty()){
+            var tabla=new Grid<RetencionOperacionDto.Propuesta>(RetencionOperacionDto.Propuesta.class,false);tabla.setAllRowsVisible(true);tabla.setWidthFull();
+            tabla.addColumn(p->p.regla().nombre()).setHeader("Retención");tabla.addColumn(p->dinero(p.base())).setHeader("Base");tabla.addColumn(p->p.regla().tasa()+" %").setHeader("Tasa");tabla.addColumn(p->dinero(p.importe())).setHeader("Importe");
+            tabla.addComponentColumn(p->new AppActionButton(ActionType.DELETE,ButtonSize.GRID_ACTION,"Quitar retención",e->{retencionesSeleccionadas.removeIf(r->r.reglaId().equals(p.regla().id()));retencionesCalculadas=retencionesCalculadas.stream().filter(r->!r.regla().id().equals(p.regla().id())).toList();actualizarResumen();}));tabla.setItems(retencionesCalculadas);seccion.add(tabla);
+        }resumen.add(seccion);
+    }
+    private void seleccionarRetencionVenta(){
+        if(filas.isEmpty()||clienteSeleccionado==null){Notification.show("Agrega productos y selecciona el cliente antes de elegir retenciones.");return;}
+        Dialog d=new Dialog();d.setHeaderTitle("Agregar retención sufrida");d.setWidth("min(680px,95vw)");
+        var regla=new ComboBox<RetencionDto.Regla>("Retención aplicable");regla.setWidthFull();regla.setPageSize(25);regla.setItemLabelGenerator(r->r.codigo()+" · "+r.nombre());regla.setItems(q->service.retencionesVentaAplicables(q.getPage(),q.getFilter().orElse("")).stream());var detalle=new Paragraph();
+        regla.addValueChangeListener(e->{if(e.getValue()!=null)try{var seleccion=new ArrayList<>(retencionesSeleccionadas);seleccion.add(new RetencionOperacionDto.ReglaSeleccionada(e.getValue().id(),e.getValue().version()));var vista=service.vistaPreviaRetencionesVenta(entradaRetencionesVenta(seleccion));var calculo=vista.propuestas().stream().filter(p->p.regla().id().equals(e.getValue().id())).findFirst().orElseThrow();detalle.setText("Base: "+dinero(calculo.base())+" · Tasa: "+calculo.regla().tasa()+" % · Retención: "+dinero(calculo.importe()));}catch(RuntimeException ex){regla.clear();error(ex,"No fue posible calcular la retención.");}});
+        d.add(regla,detalle);d.getFooter().add(new AppActionButton(ActionType.SAVE,ButtonSize.MAIN,"Agregar retención",e->{if(regla.getValue()==null)return;try{var seleccion=new ArrayList<>(retencionesSeleccionadas);seleccion.add(new RetencionOperacionDto.ReglaSeleccionada(regla.getValue().id(),regla.getValue().version()));var vista=service.vistaPreviaRetencionesVenta(entradaRetencionesVenta(seleccion));retencionesSeleccionadas.clear();retencionesSeleccionadas.addAll(seleccion);retencionesCalculadas=vista.propuestas();actualizarResumen();d.close();}catch(RuntimeException ex){error(ex,"No fue posible agregar la retención.");}}),new AppActionButton(ActionType.CANCEL,ButtonSize.MAIN,"Cancelar",e->d.close()));d.open();
     }
 
     private void dialogoCobro() {
@@ -1046,7 +1073,8 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
             List<CuentaBancariaPosDto> cuentas = metodos.stream().anyMatch(m -> m.requiereCuentaBancaria())
                     ? service.cuentasBancarias() : List.of();
             final PosPaymentDialog[] referencia = new PosPaymentDialog[1];
-            PosPaymentDialog dialog = new PosPaymentDialog(totalVenta, terminal.monedaCodigo(), metodos,
+            if(!retencionesSeleccionadas.isEmpty()){var actual=service.vistaPreviaRetencionesVenta(entradaRetencionesVenta(retencionesSeleccionadas));if(actual.retenido().compareTo(totalRetencionesVenta())!=0)throw new ReglaNegocioException("Cambió el cálculo de retenciones. Revisa la selección antes de cobrar.");}
+            PosPaymentDialog dialog = new PosPaymentDialog(totalVenta.subtract(totalRetencionesVenta()), terminal.monedaCodigo(), metodos,
                     cuentas,credito,resultado -> confirmarCobro(referencia[0], resultado));
             referencia[0] = dialog;
             dialogoCobroActivo = dialog;
@@ -1287,7 +1315,7 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
             FacturaVentaResultadoDto resultado = service.confirmar(new ConfirmarVentaInput(token, terminal.almacenId(),
                     clienteSeleccionado == null ? null : clienteSeleccionado.id(), observacion.getValue(),
                     idempotencia, ventaGuardadaActivaId, descuentoActual, recargoActual,cotizacionOrigenId,
-                    cobro.ventaCredito(),lineas,cobro.aplicaciones()));
+                    cobro.ventaCredito(),lineas,cobro.aplicaciones(),List.copyOf(retencionesSeleccionadas)));
             dialog.close();
             Notification.show(cobro.ventaCredito()?"Factura "+resultado.numero()+" emitida a crédito.":
                     "Factura " + resultado.numero() + " confirmada. Cambio: " + dinero(resultado.cambio()));

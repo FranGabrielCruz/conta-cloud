@@ -16,6 +16,8 @@ import java.util.*;
 
 @Service
 public class PurchaseInvoiceService {
+    private RetencionOperacionService retenciones;
+    @org.springframework.beans.factory.annotation.Autowired public void integrarRetenciones(RetencionOperacionService r){retenciones=r;}
     private static final Set<Integer> PAGE_SIZES=Set.of(10,25,50,100);
     private final PurchaseInvoiceRepository invoices; private final AccountsPayableRepository payables;
     private final SupplierRepository suppliers; private final SucursalRepository branches; private final MonedaRepository currencies;
@@ -139,7 +141,7 @@ public class PurchaseInvoiceService {
     @PreAuthorize("@empresaModuloService.habilitado('COMPRAS') and hasAuthority('facturas_proveedores.anular')")
     public FacturaProveedorDto voidInvoice(UUID id,long version,String reason){FacturaProveedor f=locked(id);
         if(f.getEstado()==EstadoFacturaProveedor.VOIDED)return mapper.toDto(f,payable(f));expected(f,version);String r=required(reason,500,"El motivo de anulación es obligatorio.");var p=TenantContext.principalActual();
-        CuentaPagar c=payable(f);if(c!=null&&c.getMontoAplicado().signum()>0)throw new ReglaNegocioException("No se puede anular una factura con pagos aplicados.");
+        if(retenciones!=null)retenciones.revertir(com.citacloud.springboot.contacloud.app.models.TiposRetencion.Operacion.COMPRA,f.getId(),f.getFecha(),r);CuentaPagar c=payable(f);if(c!=null&&c.getMontoAplicado().signum()>0)throw new ReglaNegocioException("No se puede anular una factura con pagos aplicados.");
         contabilidad.anulada(f,r);
         if(c!=null){c.anular();payables.save(c);}if(f.getCondicionPagoTipoSnapshot()==TipoCondicionPago.CASH)supplierPayments.anularPorFactura(f,r);
         f.anular(r,p.usuarioId());f=invoices.saveAndFlush(f);audit.registrar("PURCHASE_INVOICE_VOIDED","FacturaProveedor",f.getId(),detail(f));return mapper.toDto(f,c);}
@@ -171,10 +173,10 @@ public class PurchaseInvoiceService {
             f=invoices.saveAndFlush(f);payable=payables.saveAndFlush(new CuentaPagar(f.getTenantId(),f.getEmpresaId(),f.getId(),
                 f.getProveedorId(),f.getMonedaId(),f.getVencimiento(),f.getTotal(),p.usuarioId()));
         }else{if(payment==null)throw new ReglaNegocioException("Selecciona la fuente utilizada para pagar la factura al contado.");
-            f.registrar(term,EstadoFinancieroFactura.PAID,key,p.usuarioId());f=invoices.saveAndFlush(f);
+            supplierPayments.prepararPagoContado(payment);f.registrar(term,EstadoFinancieroFactura.PAID,key,p.usuarioId());f=invoices.saveAndFlush(f);if(retenciones!=null)retenciones.confirmarDocumento(com.citacloud.springboot.contacloud.app.models.TiposRetencion.Operacion.COMPRA,f.getId(),f.getFecha(),null,null);
             supplierPayments.registrar(f,new PagoFacturaProveedorInput(payment.tipoFuente(),payment.fuenteId(),payment.medioPago(),
                 payment.referencia(),key));}
-        contabilidad.registrada(f,payment);
+        contabilidad.registrada(f,payment);if(retenciones!=null&&term.getTipo()==TipoCondicionPago.CREDIT)retenciones.confirmarDocumento(com.citacloud.springboot.contacloud.app.models.TiposRetencion.Operacion.COMPRA,f.getId(),f.getFecha(),null,null);
         audit.registrar("PURCHASE_INVOICE_REGISTERED","FacturaProveedor",f.getId(),detail(f));return mapper.toDto(f,payable);}
     private static LocalDate dueDate(LocalDate date,CondicionPago term){if(date==null)return null;return term.getTipo()==TipoCondicionPago.CASH
         ?date:date.plusDays(Math.max(0,term.getDias()));}

@@ -15,6 +15,14 @@ import java.util.*;
 
 @Service
 public class CobroClienteService {
+    private RetencionOperacionService retenciones;
+    @org.springframework.beans.factory.annotation.Autowired public void integrarRetenciones(RetencionOperacionService r){retenciones=r;}
+    @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('recibos.crear')")
+    public List<RetencionDto.Regla> retencionesAplicables(UUID factura,int pagina,String buscar){return retenciones.aplicables(TiposRetencion.Operacion.COBRO,factura,pagina,buscar);}
+    @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('recibos.crear')")
+    public RetencionOperacionDto.Propuesta calcularRetencion(UUID factura,UUID regla,BigDecimal cobertura){return retenciones.previsualizarCobro(factura,regla,cobertura);}
+    @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('recibos.ver')")
+    public List<RetencionOperacionDto.Historica> retencionesHistoricas(UUID recibo){return retenciones.historicas(TiposRetencion.Operacion.COBRO,recibo);}
     private static final int PAGE_SIZE=5;
     public static final int LONGITUD_MOTIVO_ANULACION=500;
     private static final tools.jackson.databind.json.JsonMapper JSON=tools.jackson.databind.json.JsonMapper.builder().build();
@@ -86,21 +94,27 @@ public class CobroClienteService {
             .orElseThrow(()->new ReglaNegocioException("La sucursal no está disponible."));
         if(!EmpresaContext.permiteSucursal(branch.getId()))throw new RecursoNoEncontradoException("Sucursal no encontrada.");
         List<CobroClienteInput.AplicacionFactura> allocations=aplicaciones(input.aplicaciones());
-        BigDecimal applied=allocations.stream().map(CobroClienteInput.AplicacionFactura::monto).map(CobroClienteService::money).reduce(BigDecimal.ZERO,BigDecimal::add);
-        if(applied.compareTo(received)>0)throw new ReglaNegocioException("El total aplicado no puede superar el total recibido.");
+        BigDecimal aplicadoBruto=allocations.stream().map(CobroClienteInput.AplicacionFactura::monto).map(CobroClienteService::money).reduce(BigDecimal.ZERO,BigDecimal::add);
+
         receipts.bloquearClienteImpresion(p.tenantId(),empresa,customer.getId());
         // A concurrent retry may have committed while waiting for the customer lock.
         CobroClienteDto replay=receipts.buscarIdempotencia(p.tenantId(),empresa,input.idempotencia()).orElse(null);
         if(replay!=null){if(!Objects.equals(receipts.fingerprint(p.tenantId(),empresa,input.idempotencia()),fingerprint))throw new ReglaNegocioException("La operación ya fue utilizada con datos diferentes.");return resultado(replay);}
         List<MedioValidado> paymentMethods=medios(input,received,currency,p.tenantId(),empresa);
         BigDecimal balanceAnterior=receipts.saldoPendiente(p.tenantId(),empresa,customer.getId(),currency.getId());
-        UUID receiptId=UUID.randomUUID();String number="REC-"+String.format(Locale.ROOT,"%06d",receipts.siguienteNumero(p.tenantId(),empresa));
+        UUID receiptId=UUID.randomUUID();
+        if(retenciones==null&&input.retenciones()!=null&&!input.retenciones().isEmpty())throw new ReglaNegocioException("La integración de retenciones no está disponible para este cobro.");
+        var retenidoPorFactura=retenciones==null?Map.<UUID,BigDecimal>of():retenciones.confirmarCobro(receiptId,input.fecha(),allocations,input.retenciones(),customer.getId(),currency.getId());
+        BigDecimal totalRetenido=retenidoPorFactura.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add);BigDecimal applied=aplicadoBruto.subtract(totalRetenido);
+        if(applied.signum()<0||applied.compareTo(received)>0)throw new ReglaNegocioException("El efectivo recibido más las retenciones debe cubrir el importe aplicado.");
+        String number="REC-"+String.format(Locale.ROOT,"%06d",receipts.siguienteNumero(p.tenantId(),empresa));
         receipts.insertarRecibo(receiptId,p.tenantId(),empresa,number,customer.getId(),nombre(customer),customer.getIdentificacion(),branch.getId(),branch.getNombre(),
             currency.getId(),currency.getCodigoIso(),input.fecha(),received,applied,texto(input.referencia(),100),texto(input.observacion(),1000),input.idempotencia(),fingerprint,p.usuarioId());
         for(var item:allocations){var account=receipts.bloquearCuenta(item.cuentaCobrarId(),p.tenantId(),empresa);
             if(account==null||!account.facturaId().equals(item.facturaId())||!account.clienteId().equals(customer.getId())||!account.monedaId().equals(currency.getId()))throw new ReglaNegocioException("Una factura seleccionada ya no está disponible.");
-            BigDecimal amount=money(item.monto());
-            if(amount.signum()<=0)throw new ReglaNegocioException("El importe aplicado debe ser mayor que cero.");
+            BigDecimal amount=money(item.monto()).subtract(retenidoPorFactura.getOrDefault(item.facturaId(),BigDecimal.ZERO));
+            if(amount.signum()==0)continue;
+            if(amount.signum()<0)throw new ReglaNegocioException("El importe aplicado debe ser mayor que cero.");
             if(amount.compareTo(account.saldo())>0)throw new ReglaNegocioException("El importe aplicado supera el saldo pendiente actual de la factura.");
             receipts.aplicarCuenta(account,amount);receipts.insertarAplicacion(UUID.randomUUID(),p.tenantId(),empresa,receiptId,account,amount,p.usuarioId());
             audit.registrar("CUSTOMER_RECEIPT_APPLICATION_CREATED","CobroCliente",receiptId,"{\"facturaId\":\""+account.facturaId()+"\",\"monto\":"+amount+"}");}
@@ -170,6 +184,7 @@ public class CobroClienteService {
             receipts.revertirAplicacion(app,p.tenantId(),empresa,clean,p.usuarioId());
         }
 
+        if(retenciones!=null)retenciones.revertir(com.citacloud.springboot.contacloud.app.models.TiposRetencion.Operacion.COBRO,id,receipt.fecha(),clean);
         Set<UUID> mediosIds=new HashSet<>(medios.stream().map(CobroClienteDto.Medio::id).toList());
         for(UUID movementId:movimientos){
             var movimiento=movements.buscarParaActualizar(movementId,p.tenantId(),empresa,TipoMovimientoFinanciero.INCOME)

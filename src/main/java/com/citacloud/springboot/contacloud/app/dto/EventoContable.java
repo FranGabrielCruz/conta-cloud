@@ -8,7 +8,8 @@ import java.util.*;
 
 /** Evento interno, sin endpoint público. El ámbito se obtiene siempre de la sesión. */
 public record EventoContable(Fuente fuente,long version,LocalDate fecha,UUID moneda,String concepto,String traceId,Datos datos) {
- public sealed interface Datos permits Compra,Venta,Transferencia,Depreciacion,Cobro,PagoProveedor,AplicacionAnticipo,Inventario,CostoVenta {}
+ public sealed interface Datos permits Compra,Venta,Transferencia,Depreciacion,Cobro,PagoProveedor,AplicacionAnticipo,Inventario,CostoVenta,Retencion {}
+ public record Retencion(BigDecimal importe,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Tipo tipo,com.citacloud.springboot.contacloud.app.models.TiposRetencion.Direccion direccion,RecursoImporte recurso) implements Datos {}
  public record RecursoImporte(TipoCuentaDinero tipo,UUID id,BigDecimal importe) {}
  public record Cobro(List<RecursoImporte> recursos,BigDecimal recibido,BigDecimal aplicado) implements Datos {
   public Cobro { recursos=List.copyOf(recursos); }

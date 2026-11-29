@@ -21,6 +21,15 @@ public final class PaymentReceipt80mmPdfRenderer extends PosTicket80mmPdfRendere
             for(var row:d.documents())l.columns(row.documentNumber(),InvoiceFormats.amount(row.amount()),8.5f,false);
             l.rule();l.pair("Total aplicado",InvoiceFormats.amount(d.totalApplied()),8.5f,true);l.gap();
         } else if(present(d.concept())) {l.left("Concepto:",8.5f,true);l.left(d.concept(),8.5f,false);l.rule();}
+        if(!d.retentions().isEmpty()) {
+            l.center("RETENCIONES SUFRIDAS",9,true);l.rule();
+            for(var r:d.retentions()) {
+                l.left(r.name(),8.5f,true);
+                l.left("Base: "+InvoiceFormats.amount(r.base())+" · "+r.rate().toPlainString()+" %",8,false);
+                l.pair("Retención",InvoiceFormats.amount(r.amount()),8.5f,false);
+            }
+            l.rule();l.pair("Cobertura documentos",InvoiceFormats.amount(d.totalApplied().add(d.retentions().stream().map(PaymentReceiptPrintDocument.Retention::amount).reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add))),8.5f,true);l.gap();
+        }
         l.center("FORMA DE PAGO",9,true);l.rule();
         for(var m:d.paymentMethods()) {l.pair(m.name(),InvoiceFormats.amount(m.amount()),8.5f,false);if(present(m.reference()))l.left("Ref.: "+m.reference(),8,false);}
         l.rule();l.total("TOTAL COBRADO "+d.currency(),InvoiceFormats.amount(d.totalCollected()));l.rule();

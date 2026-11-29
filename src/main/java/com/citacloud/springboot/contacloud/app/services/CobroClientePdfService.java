@@ -92,6 +92,7 @@ public class CobroClientePdfService {
             }
         }
         rows.add(row("MONEY","Total aplicado",d.totalApplied()));
+        if(!d.retentions().isEmpty()){rows.add(row("SECTION","RETENCIONES SUFRIDAS",null));for(var ret:d.retentions())rows.add(row("FINANCE",ret.name()+" · "+ret.rate().toPlainString()+" % · Base "+String.format(Locale.US,"%,.2f",ret.base()),ret.amount()));rows.add(row("MONEY","Total liquidado",d.totalApplied().add(d.retentions().stream().map(x->x.amount()).reduce(BigDecimal.ZERO,BigDecimal::add))));}
         rows.add(row("SECTION","FORMAS DE PAGO",null));
         for(var m:d.paymentMethods())if(m.amount().signum()>0)
             rows.add(row("FINANCE",clean(m.name())+(m.reference()==null?"":" · "+clean(m.reference())),m.amount()));

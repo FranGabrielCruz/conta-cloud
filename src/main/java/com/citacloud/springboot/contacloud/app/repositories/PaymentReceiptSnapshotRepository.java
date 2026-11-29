@@ -46,12 +46,13 @@ public class PaymentReceiptSnapshotRepository {
               FROM empresas e LEFT JOIN datos_empresa de ON de.empresa_id=e.id
              WHERE e.id=? AND e.tenant_id=?
             """,rs->{if(!rs.next())throw new RecursoNoEncontradoException("Empresa no encontrada.");return new String[]{rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getString(7)};},empresa,tenant);
+        var retenciones=jdbc.query("SELECT nombre_snapshot,base_importe,tasa_snapshot,importe FROM retencion_aplicada WHERE tenant_id=? AND empresa_id=? AND ((origen_tipo='COBRO' AND origen_id=?) OR (origen_tipo='VENTA' AND origen_id=(SELECT pos_invoice_id FROM customer_receipt WHERE tenant_id=? AND empresa_id=? AND id=?))) ORDER BY documento_id,regla_id",(rs,n)->new Retention(clean(rs.getString(1)),rs.getBigDecimal(2),rs.getBigDecimal(3),rs.getBigDecimal(4)),tenant,empresa,d.id(),tenant,empresa,d.id());
         var doc=new PaymentReceiptPrintDocument(new CompanySnapshot(clean(header[0]),clean(header[1]),clean(header[2]),clean(header[3]),header[4],header[6]),
             d.numero(),d.confirmadoEn().atZoneSameInstant(ZoneId.of(header[5])).toLocalDateTime(),new CustomerSnapshot(d.clienteId()==null?"Consumidor Final":clean(d.cliente()),clean(d.identificacion())),
             clean(d.sucursal()),clean(cashName),clean(d.usuario()),d.observacion()==null||d.observacion().isBlank()?"Abono a cuenta":clean(d.observacion()),d.moneda(),
             d.aplicaciones().stream().filter(a->!a.revertida()).map(a->new PaidDocument(clean(a.factura()),a.monto(),a.fechaFactura(),a.totalDocumento(),
                 a.notaDebitoId()==null?"INVOICE":"DEBIT_NOTE",a.notaDebitoId()==null?a.facturaId():a.notaDebitoId())).toList(),
-            d.aplicado(),methods,d.recibido(),anterior,d.aplicado(),pendiente,List.of("Cobro recibido","Conserve este comprobante"));
+            d.aplicado(),methods,d.recibido(),anterior,d.aplicado().add(retenciones.stream().map(Retention::amount).reduce(BigDecimal.ZERO,BigDecimal::add)),pendiente,List.of("Cobro recibido","Conserve este comprobante"),retenciones);
         jdbc.update("UPDATE customer_receipt SET pos_print_snapshot=?,pos_cash_register_id=? WHERE id=? AND tenant_id=? AND empresa_id=? AND pos_print_snapshot IS NULL",
             JSON.writeValueAsString(doc),caja,d.id(),tenant,empresa);
     }

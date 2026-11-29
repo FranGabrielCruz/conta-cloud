@@ -22,7 +22,7 @@ public class PagoVenta {
     @Column(name="created_by",nullable=false,updatable=false) private UUID creadoPor;
     protected PagoVenta(){}
     public PagoVenta(FacturaVenta f,BigDecimal aplicado,BigDecimal cambio,UUID usuario){tenantId=f.getTenantId();empresaId=f.getEmpresaId();facturaId=f.getId();cajaId=f.getCajaId();
-        sesionCajaId=f.getSesionCajaId();total=f.getTotal();this.aplicado=aplicado;this.cambio=cambio;status=EstadoCobroVenta.CONFIRMED;
+        sesionCajaId=f.getSesionCajaId();total=f.getTotal().subtract(f.getRetencionesTotal());this.aplicado=aplicado;this.cambio=cambio;status=EstadoCobroVenta.CONFIRMED;
         confirmadoEn=OffsetDateTime.now();confirmadoPor=usuario;creadoPor=usuario;}
     public UUID getId(){return id;} public UUID getTenantId(){return tenantId;} public UUID getEmpresaId(){return empresaId;}
     public UUID getFacturaId(){return facturaId;} public BigDecimal getTotal(){return total;} public BigDecimal getAplicado(){return aplicado;}
