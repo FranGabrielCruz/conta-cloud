@@ -45,7 +45,7 @@ class SupplierServiceTest {
 
     @Test void validaRncNacionalPeroAceptaIdentificacionExtranjera(){assertThatThrownBy(()->service.createSupplier(input("Proveedor","ABC-12",TipoProveedor.NATIONAL)))
         .hasMessage("El RNC no tiene un formato válido.");ProveedorDto extranjero=service.createSupplier(input("Exterior","US-TAX-ABC-12",TipoProveedor.FOREIGN));
-        assertThat(extranjero.identificacionFiscal()).isEqualTo("USTAXABC12");}
+        assertThat(extranjero.identificacionFiscal()).isEqualTo("US-TAX-ABC-12");}
 
     @Test void rechazaCorreoInvalido(){ProveedorInput base=input("Proveedor","131456789",TipoProveedor.NATIONAL);
         ProveedorInput invalido=new ProveedorInput(base.nombreComercial(),null,base.identificacionFiscal(),base.tipo(),base.telefono(),"correo-invalido",

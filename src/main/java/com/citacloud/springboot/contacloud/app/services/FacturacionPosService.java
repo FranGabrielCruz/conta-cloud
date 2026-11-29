@@ -21,6 +21,7 @@ import java.util.*;
 
 @Service
 public class FacturacionPosService {
+    @org.springframework.beans.factory.annotation.Autowired private ComprobanteFiscalRegistroService comprobantesFiscales;
     private RetencionOperacionService retenciones;
     @org.springframework.beans.factory.annotation.Autowired public void integrarRetenciones(RetencionOperacionService r){retenciones=r;}
     @org.springframework.beans.factory.annotation.Autowired private EcfOrigenService ecfOrigen;
@@ -290,6 +291,7 @@ public class FacturacionPosService {
         ventasGuardadas.completarDesdeFactura(input.ventaGuardadaId(),factura.getId(),p.usuarioId(),ctx.terminal.getId(),p.tenantId(),empresa);
         contabilidadInventario.costoVenta(factura,lineas.findAllByFacturaIdAndTenantIdAndEmpresaIdOrderByOrden(factura.getId(),p.tenantId(),empresa));
         idempotency.complete(p.tenantId(),empresa,operation,input.idempotencia(),"FacturaVenta",factura.getId());
+        if(input.tipoComprobanteFiscalId()!=null){if(comprobantesFiscales==null)throw new ReglaNegocioException("El registro de comprobantes no está disponible.");comprobantesFiscales.emitirFactura(factura.getId(),input.tipoComprobanteFiscalId());}
         if(ecfOrigen!=null)ecfOrigen.registrar("FACTURA",factura.getId());
         return resultado(factura);
     }
@@ -314,6 +316,8 @@ public class FacturacionPosService {
         return new RetencionOperacionDto.Totales(calculado.total(),retenido,calculado.total().subtract(retenido),propuestas);
     }
 
+    @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('facturas.cobrar')")
+    public List<Fiscal608Dto.TipoComprobante> tiposComprobantesVenta(){return comprobantesFiscales.tiposVenta();}
     private record CalculoPreparado(List<CalculoLinea> lineas,BigDecimal subtotal,BigDecimal descuentoTotal,BigDecimal recargoTotal,BigDecimal impuestos,BigDecimal total,DescuentoVentaService.ValidacionConfirmacion descuento,RecargoVentaService.ValidacionConfirmacion recargo,Cotizacion cotizacion){}
     private CalculoPreparado prepararCalculo(ConfirmarVentaInput input,ContextoPos ctx){
         var p=TenantContext.principalActual();UUID empresa=EmpresaContext.requerirEmpresaId();
@@ -378,7 +382,7 @@ public class FacturacionPosService {
         return new CalculoPreparado(calculos,subtotal,descuentoTotal,recargoTotal,impuestos,total,descuentoValidado,recargoValidado,cotizacionOrigen);
     }
 
-    private static String fingerprint(ConfirmarVentaInput i){var legado=new Object[]{i.token(),i.almacenId(),i.clienteId(),i.nota(),i.ventaGuardadaId(),i.descuento(),i.recargo(),i.cotizacionOrigenId(),i.ventaCredito(),i.lineas(),i.aplicaciones()};return i.retenciones()==null||i.retenciones().isEmpty()?CommandFingerprint.sha256(legado):CommandFingerprint.sha256(new Object[]{legado,i.retenciones()});}
+    private static String fingerprint(ConfirmarVentaInput i){var legado=new Object[]{i.token(),i.almacenId(),i.clienteId(),i.nota(),i.ventaGuardadaId(),i.descuento(),i.recargo(),i.cotizacionOrigenId(),i.ventaCredito(),i.lineas(),i.aplicaciones()};if(i.tipoComprobanteFiscalId()!=null)return CommandFingerprint.sha256(new Object[]{legado,i.retenciones(),i.tipoComprobanteFiscalId()});return i.retenciones()==null||i.retenciones().isEmpty()?CommandFingerprint.sha256(legado):CommandFingerprint.sha256(new Object[]{legado,i.retenciones()});}
 
     private boolean validarClienteCredito(Cliente cliente,ContextoPos ctx,BigDecimal total,Set<String> permisos){
         if(cliente.getCondicionPago()==null||!cliente.getCondicionPago().isActivo()

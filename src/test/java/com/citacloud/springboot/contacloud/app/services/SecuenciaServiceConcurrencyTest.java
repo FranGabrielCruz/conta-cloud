@@ -26,6 +26,8 @@ class SecuenciaServiceConcurrencyTest {
     @Autowired SecuenciaService service;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean AuditoriaService auditoria;
+    // Esta prueba aísla la concurrencia del contador; el registro fiscal se verifica con PostgreSQL.
+    @MockitoBean ComprobanteFiscalRegistroService comprobantes;
 
     @Test void cienSolicitudesConcurrentesGeneranCienNumerosUnicos() throws Exception {
         UUID tenant=UUID.randomUUID(),empresa=UUID.randomUUID(),comprobante=UUID.randomUUID(),secuencia=UUID.randomUUID();

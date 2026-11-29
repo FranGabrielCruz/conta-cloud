@@ -92,6 +92,7 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
     private final Span impuestos = new Span("0.00");
     private final Span total = new Span("0.00");
     private final Div resumen = new Div();
+    private final ComboBox<Fiscal608Dto.TipoComprobante> tipoComprobanteFiscal=new ComboBox<>("Comprobante fiscal");
     private final List<RetencionOperacionDto.ReglaSeleccionada> retencionesSeleccionadas=new ArrayList<>();
     private List<RetencionOperacionDto.Propuesta> retencionesCalculadas=List.of();
     private final TextArea observacion = new TextArea("Observación interna");
@@ -488,7 +489,8 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
         observacion.setWidthFull();
         observacion.setMaxLength(1000);
         observacion.addClassName("cc-pos-observation");
-        Div nota = new Div(observacion);
+        tipoComprobanteFiscal.setItemLabelGenerator(t->t.nombre()+" ("+t.prefijo()+")");tipoComprobanteFiscal.setPlaceholder("Sin NCF tradicional");tipoComprobanteFiscal.setClearButtonVisible(true);tipoComprobanteFiscal.setWidthFull();tipoComprobanteFiscal.setHelperText("Los e-CF utilizan la configuración electrónica de la empresa.");if(puede("facturas.cobrar"))tipoComprobanteFiscal.setItems(service.tiposComprobantesVenta());
+        Div nota = new Div(tipoComprobanteFiscal,observacion);
         nota.addClassName("cc-pos-bottom-card");
         resumen.addClassNames("cc-pos-summary", "cc-pos-bottom-card");
         actualizarResumen();
@@ -1035,7 +1037,7 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
 
 
     private BigDecimal totalRetencionesVenta(){return retencionesCalculadas.stream().map(RetencionOperacionDto.Propuesta::importe).reduce(BigDecimal.ZERO,BigDecimal::add);}
-    private ConfirmarVentaInput entradaRetencionesVenta(List<RetencionOperacionDto.ReglaSeleccionada> seleccion){return new ConfirmarVentaInput(token,terminal.almacenId(),clienteSeleccionado==null?null:clienteSeleccionado.id(),observacion.getValue(),idempotencia,ventaGuardadaActivaId,descuentoActual,recargoActual,cotizacionOrigenId,false,filas.stream().map(f->new LineaVentaInput(f.lineaId,f.id,f.cantidad,f.precio,f.cotizacionLineaOrigenId,f.descuento)).toList(),List.of(),List.copyOf(seleccion));}
+    private ConfirmarVentaInput entradaRetencionesVenta(List<RetencionOperacionDto.ReglaSeleccionada> seleccion){return new ConfirmarVentaInput(token,terminal.almacenId(),clienteSeleccionado==null?null:clienteSeleccionado.id(),observacion.getValue(),idempotencia,ventaGuardadaActivaId,descuentoActual,recargoActual,cotizacionOrigenId,false,filas.stream().map(f->new LineaVentaInput(f.lineaId,f.id,f.cantidad,f.precio,f.cotizacionLineaOrigenId,f.descuento)).toList(),List.of(),List.copyOf(seleccion),tipoComprobanteFiscal.getValue()==null?null:tipoComprobanteFiscal.getValue().id());}
     private void agregarRetencionesResumen(){
         if(!puede("fiscal_retenciones.aplicar")&&retencionesCalculadas.isEmpty())return;
         var seccion=new Div();seccion.addClassName("cc-pos-retenciones");seccion.add(new H4("RETENCIONES"));
@@ -1315,7 +1317,7 @@ public class FacturacionPosView extends VerticalLayout implements BeforeEnterObs
             FacturaVentaResultadoDto resultado = service.confirmar(new ConfirmarVentaInput(token, terminal.almacenId(),
                     clienteSeleccionado == null ? null : clienteSeleccionado.id(), observacion.getValue(),
                     idempotencia, ventaGuardadaActivaId, descuentoActual, recargoActual,cotizacionOrigenId,
-                    cobro.ventaCredito(),lineas,cobro.aplicaciones(),List.copyOf(retencionesSeleccionadas)));
+                    cobro.ventaCredito(),lineas,cobro.aplicaciones(),List.copyOf(retencionesSeleccionadas),tipoComprobanteFiscal.getValue()==null?null:tipoComprobanteFiscal.getValue().id()));
             dialog.close();
             Notification.show(cobro.ventaCredito()?"Factura "+resultado.numero()+" emitida a crédito.":
                     "Factura " + resultado.numero() + " confirmada. Cambio: " + dinero(resultado.cambio()));

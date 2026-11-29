@@ -17,12 +17,12 @@ public class Fiscal606Repository {
  SELECT f.id,f.tenant_id,f.empresa_id,f.supplier_id,f.branch_id,'COMPRA' AS documento,f.internal_number AS numero,
  f.fiscal_number AS ncf,null::varchar AS modificado,f.invoice_date AS fecha,f.tax_total AS impuesto,f.total,
  f.fiscal_606_snapshot AS snapshot,f.currency_id,f.payment_term_type_snapshot AS condicion
- FROM purchase_invoice f WHERE f.tenant_id=:tenant AND f.empresa_id=:empresa AND f.status='REGISTERED'
+ FROM purchase_invoice f WHERE f.tenant_id=:tenant AND f.empresa_id=:empresa AND f.status='REGISTERED' AND NOT fiscal_es_servicio_exterior(f.fiscal_609_snapshot,f.fiscal_number)
  UNION ALL
  SELECT n.id,n.tenant_id,n.empresa_id,n.supplier_id,f.branch_id,'NOTA_CREDITO',n.internal_number,n.fiscal_number,
  f.fiscal_number,n.credit_date,n.tax_total,n.total,n.fiscal_606_snapshot,n.currency_id,'CREDIT'
  FROM supplier_credit_note n LEFT JOIN purchase_invoice f ON f.tenant_id=n.tenant_id AND f.empresa_id=n.empresa_id AND f.id=n.related_invoice_id
- WHERE n.tenant_id=:tenant AND n.empresa_id=:empresa AND n.status IN ('AVAILABLE','PARTIALLY_APPLIED','APPLIED')
+ WHERE n.tenant_id=:tenant AND n.empresa_id=:empresa AND n.status IN ('AVAILABLE','PARTIALLY_APPLIED','APPLIED') AND NOT fiscal_es_servicio_exterior(f.fiscal_609_snapshot,f.fiscal_number)
  ), pagos_documento AS (
  SELECT a.tenant_id,a.empresa_id,a.purchase_invoice_id documento_id,p.fecha,p.payment_method,a.amount
  FROM supplier_payment_application a JOIN supplier_payment p

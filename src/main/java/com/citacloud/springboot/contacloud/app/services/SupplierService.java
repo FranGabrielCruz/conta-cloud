@@ -105,7 +105,7 @@ public class SupplierService {
         String notas=opcional(input.notas(),1000,"Las notas exceden 1000 caracteres.");
         var limpio=new ProveedorInput(nombre,razon,identificacion,input.tipo(),telefono,correo,input.condicionPagoId(),
             input.monedaId(),direccion,contacto,telefonoContacto,notas,input.activo());
-        return new Validado(limpio,formatearIdentificacion(normalizada,input.tipo()),normalizada,telefono,telefonoContacto);
+        return new Validado(limpio,input.tipo()==TipoProveedor.FOREIGN?identificacion:formatearIdentificacion(normalizada,input.tipo()),normalizada,telefono,telefonoContacto);
     }
 
     static String normalizarIdentificacion(String valor,TipoProveedor tipo){if(valor==null)return null;

@@ -32,6 +32,85 @@ import static org.mockito.Mockito.*;
 @EnabledIfEnvironmentVariable(named="CONTACLOUD_POSTGRES_TESTS",matches="true")
 class PurchaseInvoicePostingPostgresTest {
  private RetencionOperacionService motorRetenciones;
+ @Test void exterior609ConfirmacionesConcurrentesNoDuplicanHechos() throws Exception {
+  var tx=new TransactionTemplate(tm);var borrador=tx.execute(t->{
+   preparar();recursosYCliente();operador();j.update("UPDATE monedas SET codigo_iso='DOP' WHERE id=? AND empresa_id=?",moneda,empresa);j.update("UPDATE supplier SET supplier_type='FOREIGN',tax_identification='US-LOCK',fiscal_country='840',foreign_tax_type='2' WHERE id=? AND empresa_id=?",proveedor,empresa);em.clear();
+   var f=compras.create(input(false,null,"EXTERIOR-CONCURRENTE"));new FiscalExteriorService(j,new AuditoriaService(j)).configurarDocumento(f.id(),new Fiscal609Dto.Clasificacion("02","21",false),f.version());em.clear();f=compras.register(f.id(),compras.get(f.id()).version());pagos.integrarFiscal609(new Fiscal609HechoService(j,new AuditoriaService(j)));
+   return pagos.create(new PagoProveedorInput(proveedor,fecha,moneda,new BigDecimal("100"),MedioPagoMovimiento.BANK_TRANSFER,TipoCuentaDinero.BANK_ACCOUNT,banco,null,null,null,List.of(new PagoProveedorInput.Aplicacion(f.id(),new BigDecimal("100"))),null,UUID.randomUUID()));
+  });
+  var lista=new CountDownLatch(1);var liberar=new CountDownLatch(1);
+  try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
+   var primera=pool.submit(()->{operador();try{tx.executeWithoutResult(t->{t.setRollbackOnly();pagos.confirm(borrador.id(),borrador.version());assertThat(contar("fiscal_609_hecho")).isEqualTo(1);lista.countDown();esperar(liberar);});}finally{lista.countDown();SecurityContextHolder.clearContext();}});
+   try{esperar(lista);var segunda=pool.submit(()->{operador();try{assertThatThrownBy(()->tx.executeWithoutResult(t->{j.execute("SET LOCAL lock_timeout='300ms'");pagos.confirm(borrador.id(),borrador.version());})).hasRootCauseInstanceOf(org.postgresql.util.PSQLException.class);}finally{SecurityContextHolder.clearContext();}});segunda.get(15,TimeUnit.SECONDS);}finally{liberar.countDown();}
+   primera.get(15,TimeUnit.SECONDS);operador();assertThat(contar("fiscal_609_hecho")).isZero();tx.executeWithoutResult(t->{t.setRollbackOnly();pagos.confirm(borrador.id(),borrador.version());pagos.confirm(borrador.id(),borrador.version());assertThat(contar("fiscal_609_hecho")).isEqualTo(1);});
+  }finally{liberar.countDown();tx.executeWithoutResult(t->{
+   for(String tabla:List.of("auditoria","operaciones_idempotentes","supplier_payment_draft_allocation","supplier_payment","supplier_payment_sequence","accounts_payable","purchase_invoice","purchase_invoice_sequence","customer","warehouse","cuentas_bancarias","supplier","product","configuracion_contable_modulo","cuenta_contable_clave_empresa","asiento_secuencia","periodos_fiscales","cuenta_contable","configuracion_contable","sucursales","usuarios","monedas","condiciones_pago","unit_of_measure","inventory_adjustment_reason","sales_payment_method","sales_return_reason"))j.update("DELETE FROM "+tabla+" WHERE empresa_id=?",empresa);
+   j.update("DELETE FROM empresas WHERE tenant_id=? AND id=?",tenant,empresa);
+  });}
+ }
+
+ @Test void anulaciones608ConservanOrigenIdempotenciaYPeriodoCompleto(){
+  ejecutar(()->{
+   preparar();activarSeis();recursosYCliente();facturaCliente();integrarRetenciones();autenticar(tenant,empresa,Set.of("facturas.cobrar","facturas.ver","facturas.anular","secuencias.ver","secuencias.anular_comprobante","fiscal_608.ver","fiscal_608.generar"));
+   j.update("UPDATE empresas SET identificacion_fiscal='101010101' WHERE tenant_id=? AND id=?",tenant,empresa);
+   UUID tipo=UUID.randomUUID(),secuencia=UUID.randomUUID();j.update("INSERT INTO tipos_comprobantes_fiscales(id,tenant_id,empresa_id,codigo,nombre,prefijo,tipo) VALUES(?,?,?,'B01-608','Crédito fiscal','B01','VENTA')",tipo,tenant,empresa);
+   j.update("INSERT INTO secuencias(id,tenant_id,empresa_id,tipo_comprobante_id,codigo,valor_actual,longitud,numero_final,fecha_vencimiento) VALUES(?,?,?,?,'RANGO-608',0,8,100,?)",secuencia,tenant,empresa,tipo,fecha.withDayOfMonth(30));
+   j.update("UPDATE secuencias SET sucursal_id=? WHERE tenant_id=? AND empresa_id=? AND id=?",sucursal,tenant,empresa,secuencia);
+   var repo608=new Fiscal608Repository(j);var audit=new AuditoriaService(j);var idem=new IdempotentOperationService(j,new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),5000);var registro=new ComprobanteFiscalRegistroService(j,repo608,audit);var modulos=mock(EmpresaModuloService.class);when(modulos.habilitado(anyString())).thenReturn(true);var anulaciones=new AnulacionFiscalService(j,repo608,audit,idem,modulos,posting,motorRetenciones);
+   registro.emitirFactura(facturaCliente,tipo);var emitido=registro.porFactura(facturaCliente);assertThat(emitido.ncf()).isEqualTo("B0100000001");var solicitud=new Fiscal608Dto.Anular(fecha.withDayOfMonth(29),"04","Corrección de prueba",emitido.version(),UUID.randomUUID());UUID id=anulaciones.anular(emitido.id(),solicitud);assertThat(anulaciones.anular(emitido.id(),solicitud)).isEqualTo(id);assertThat(j.queryForObject("SELECT status FROM sales_invoice WHERE id=? AND empresa_id=?",String.class,facturaCliente,empresa)).isEqualTo("VOIDED");assertThat(j.queryForObject("SELECT status FROM customer_accounts_receivable WHERE id=? AND empresa_id=?",String.class,cuentaCobrar,empresa)).isEqualTo("VOIDED");
+   for(int i=2;i<=13;i++){String ncf="B01"+String.format(java.util.Locale.ROOT,"%08d",i);registro.conservarNumero(secuencia,ncf);var c=repo608.comprobante(j.queryForObject("SELECT id FROM comprobante_fiscal_emitido WHERE tenant_id=? AND empresa_id=? AND ncf=?",UUID.class,tenant,empresa,ncf),false);assertThat(c.sucursalId()).isEqualTo(sucursal);anulaciones.anular(c.id(),new Fiscal608Dto.Anular(java.time.LocalDate.now(java.time.ZoneId.of("America/Santo_Domingo")),"04",null,c.version(),UUID.randomUUID()));}
+   // Los números suministrados al registro provienen aquí del fixture; no simulan avanzar ni rebobinar el contador.
+   assertThat(j.queryForObject("SELECT valor_actual FROM secuencias WHERE id=?",Long.class,secuencia)).isEqualTo(1);
+   j.execute("SET CONSTRAINTS ALL IMMEDIATE");var reporte=new Fiscal608Service(repo608,new Fiscal608Formato(),j,idem,audit);var mes=java.time.YearMonth.from(fecha);var c=reporte.consultar(new Fiscal608Dto.Filtro(mes,null,null,"",0,10));assertThat(c.registros()).hasSize(10);assertThat(c.resumen().comprobantes()).isEqualTo(13);assertThat(c.resumen().errores()).isZero();assertThat(reporte.consultar(new Fiscal608Dto.Filtro(mes,"01",null,"no coincide",0,10)).resumen()).isEqualTo(c.resumen());var g=reporte.generar(new Fiscal608Dto.Generar(mes,UUID.randomUUID()));assertThat(new String(reporte.descargar(g.id()).contenido(),java.nio.charset.StandardCharsets.US_ASCII).lines()).hasSize(14);var restringido=new TenantPrincipal(user,tenant,empresa,null,"TEST","Prueba","operador","",true,false,Set.of(UUID.randomUUID()),TenantContext.principalActual().permisos());SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(restringido,null,restringido.getAuthorities()));assertThat(reporte.consultar(new Fiscal608Dto.Filtro(mes,null,null,"",0,10)).registros()).isEmpty();assertThatThrownBy(()->registro.conservarNumero(secuencia,"B0100000014")).isInstanceOf(RecursoNoEncontradoException.class);autenticar(UUID.randomUUID(),empresa,Set.of("fiscal_608.ver","fiscal_608.generar"));assertThat(reporte.consultar(new Fiscal608Dto.Filtro(mes,null,null,"",0,10)).registros()).isEmpty();assertThatThrownBy(()->reporte.descargar(g.id())).isInstanceOf(RecursoNoEncontradoException.class);
+  });
+ }
+
+ @Test void exterior609IntegraPagosParcialesRetencionesHistoricoYReporteCompleto(){
+  ejecutar(()->{
+   preparar();activarSeis();recursosYCliente();integrarRetenciones();
+   autenticar(tenant,empresa,Set.of("facturas_proveedores.registrar","facturas_proveedores.ver","pagos_proveedores.confirmar","pagos_proveedores.ver","fiscal_retenciones.aplicar","fiscal_609.ver","fiscal_609.generar"));
+   j.update("UPDATE empresas SET identificacion_fiscal='101010101' WHERE id=? AND tenant_id=?",empresa,tenant);
+   j.update("UPDATE monedas SET codigo_iso='DOP' WHERE id=? AND empresa_id=?",moneda,empresa);em.clear();
+   j.update("UPDATE supplier SET supplier_type='FOREIGN',tax_identification='US-ABC-009',tax_identification_normalized='USABC009',fiscal_country='840',foreign_tax_type='2' WHERE id=? AND empresa_id=?",proveedor,empresa);em.clear();
+   var f=compras.create(input(false,null,"EXTERIOR-PARCIAL"));
+   var exterior=new FiscalExteriorService(j,new AuditoriaService(j));exterior.configurarDocumento(f.id(),new Fiscal609Dto.Clasificacion("02","21",false),f.version());em.clear();
+   f=compras.register(f.id(),compras.get(f.id()).version());
+   var fuente=new Fiscal609Repository(new NamedParameterJdbcTemplate(j));var reporte=new Fiscal609Service(fuente,new Fiscal609Formato(),j,new IdempotentOperationService(j,new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),5000),new AuditoriaService(j));
+   var mes=java.time.YearMonth.from(fecha);assertThat(reporte.consultar(new Fiscal609Dto.Filtro(mes,null,null,"",0,10)).resumen().pagos()).isZero();
+   pagos.integrarFiscal609(new Fiscal609HechoService(j,new AuditoriaService(j)));
+   var reglas=new RetencionService(repo(ReglaRetencionRepository.class),new com.citacloud.springboot.contacloud.app.mappers.RetencionMapper(),j,new AuditoriaService(j),new IdempotentOperationService(j,new io.micrometer.core.instrument.simple.SimpleMeterRegistry(),5000));
+   var regla=reglas.crear(new RetencionDto.Entrada("ISR exterior",TiposRetencion.Tipo.ISR,BigDecimal.TEN,TiposRetencion.Base.IMPORTE_SERVICIO,TiposRetencion.Aplicacion.COMPRAS_PAGOS,TiposRetencion.Direccion.PRACTICADA,null,true,null,UUID.randomUUID(),"03",TiposRetencion.Momento.PAGO,TiposRetencion.PoliticaParcial.PROPORCIONAL));
+   for(int i=0;i<13;i++){
+    var importe=new BigDecimal(i==12?"16":"7");var pago=pagos.create(new PagoProveedorInput(proveedor,fecha,moneda,importe,MedioPagoMovimiento.BANK_TRANSFER,TipoCuentaDinero.BANK_ACCOUNT,banco,null,null,null,List.of(new PagoProveedorInput.Aplicacion(f.id(),importe)),null,UUID.randomUUID()));
+    motorRetenciones.seleccionar(new RetencionOperacionDto.Elegir(TiposRetencion.Operacion.PAGO,pago.id(),f.id(),regla.id(),regla.version()));
+    pagos.confirm(pago.id(),pago.version());pagos.confirm(pago.id(),pago.version());
+   }
+   var c=reporte.consultar(new Fiscal609Dto.Filtro(mes,null,null,"",0,10));assertThat(c.registros()).hasSize(10);assertThat(c.resumen().pagos()).isEqualTo(13);assertThat(c.resumen().monto()).isEqualByComparingTo("100");assertThat(c.resumen().isr()).isEqualByComparingTo("10");assertThat(c.resumen().errores()).isZero();
+   assertThat(reporte.consultar(new Fiscal609Dto.Filtro(mes,"724",null,"no coincide",0,10)).resumen()).isEqualTo(c.resumen());
+   var segunda=reporte.consultar(new Fiscal609Dto.Filtro(mes,null,null,"",1,10));assertThat(segunda.registros()).hasSize(3);
+   long asientos=contar("asiento_contable"),retenciones=contar("retencion_aplicada");
+   var previo=reporte.previsualizar(mes);assertThat(reporte.historial(mes,0)).isEmpty();var solicitud=new Fiscal609Dto.Generar(mes,UUID.randomUUID());var g=reporte.generar(solicitud);assertThat(reporte.generar(solicitud)).isEqualTo(g);assertThat(reporte.descargar(g.id()).contenido()).isEqualTo(previo.contenido());assertThat(new String(previo.contenido(),java.nio.charset.StandardCharsets.ISO_8859_1).lines()).hasSize(14);
+   reporte.generar(new Fiscal609Dto.Generar(mes,UUID.randomUUID()));assertThat(reporte.historial(mes,0)).hasSize(2);assertThat(reporte.consultar(new Fiscal609Dto.Filtro(mes,null,null,"",0,10)).resumen().estado()).isEqualTo("GENERADO");
+   j.update("UPDATE supplier SET legal_name='Cambio posterior',fiscal_country='724' WHERE id=? AND empresa_id=?",proveedor,empresa);
+   assertThat(reporte.detalle(mes,c.registros().getFirst().origen().id()).origen().pais()).isEqualTo("840");assertThat(contar("asiento_contable")).isEqualTo(asientos);assertThat(contar("retencion_aplicada")).isEqualTo(retenciones);
+   var consulta606=new Fiscal606Repository(new NamedParameterJdbcTemplate(j));try(var datos=consulta606.periodo(TenantContext.principalActual(),mes)){assertThat(datos.toList()).isEmpty();}
+   var id=c.registros().getFirst().origen().id();autenticar(UUID.randomUUID(),empresa,Set.of("fiscal_609.ver","fiscal_609.generar"));assertThat(reporte.consultar(new Fiscal609Dto.Filtro(mes,null,null,"",0,10)).registros()).isEmpty();assertThatThrownBy(()->reporte.detalle(mes,id)).isInstanceOf(RecursoNoEncontradoException.class);assertThatThrownBy(()->reporte.descargar(g.id())).isInstanceOf(RecursoNoEncontradoException.class);
+   autenticar(tenant,UUID.randomUUID(),Set.of("fiscal_609.ver","fiscal_609.generar"));assertThat(reporte.consultar(new Fiscal609Dto.Filtro(mes,null,null,"",0,10)).resumen().pagos()).isZero();assertThatThrownBy(()->reporte.descargar(g.id())).isInstanceOf(RecursoNoEncontradoException.class);
+  });
+ }
+ @Test void exterior609TasaHistoricaInversaYAnulacionDelPagoEliminaReportabilidad(){
+  ejecutar(()->{
+   preparar();activarSeis();recursosYCliente();operador();j.update("UPDATE supplier SET supplier_type='FOREIGN',tax_identification='ES-ABC',fiscal_country='724',foreign_tax_type='2' WHERE id=? AND empresa_id=?",proveedor,empresa);em.clear();
+   var dop=UUID.randomUUID();j.update("INSERT INTO monedas(id,tenant_id,empresa_id,codigo_iso,nombre,simbolo,moneda_base) VALUES(?,?,?,'DOP','Peso','RD$',false)",dop,tenant,empresa);repo(TasaCambioRepository.class).saveAndFlush(new TasaCambio(tenant,empresa,moneda,dop,new BigDecimal("60"),fecha,true,user));
+   var divisa=monedaExtranjera();var tasa=repo(TasaCambioRepository.class).saveAndFlush(new TasaCambio(tenant,empresa,moneda,divisa,new BigDecimal("0.4"),fecha,true,user));j.update("UPDATE cuentas_bancarias SET moneda_id=? WHERE id=? AND empresa_id=?",divisa,banco,empresa);em.clear();
+   var f=compras.create(inputMoneda(divisa,"EXTERIOR-DIVISA"));new FiscalExteriorService(j,new AuditoriaService(j)).configurarDocumento(f.id(),new Fiscal609Dto.Clasificacion("02","21",false),f.version());em.clear();f=compras.register(f.id(),compras.get(f.id()).version());pagos.integrarFiscal609(new Fiscal609HechoService(j,new AuditoriaService(j)));
+   var pago=pagos.createAndConfirm(new PagoProveedorInput(proveedor,fecha,divisa,new BigDecimal("40.01"),MedioPagoMovimiento.BANK_TRANSFER,TipoCuentaDinero.BANK_ACCOUNT,banco,null,null,null,List.of(new PagoProveedorInput.Aplicacion(f.id(),new BigDecimal("40.01"))),null,UUID.randomUUID()));
+   var fuentes=new Fiscal609Repository(new NamedParameterJdbcTemplate(j));try(var datos=fuentes.periodo(java.time.YearMonth.from(fecha))){assertThat(datos.toList()).singleElement().satisfies(o->{assertThat(o.original()).isEqualByComparingTo("40.01");assertThat(o.tasa()).isEqualByComparingTo("2.5");assertThat(o.monto()).isEqualByComparingTo("100.025");assertThat(Fiscal609Formato.fiscal(o.monto(),o)).isEqualByComparingTo("6001.50");});}
+   j.update("UPDATE tasas_cambio SET tasa=0.5 WHERE id=?",tasa.getId());try(var datos=fuentes.periodo(java.time.YearMonth.from(fecha))){assertThat(datos.findFirst().orElseThrow().tasa()).isEqualByComparingTo("2.5");}
+   pagos.voidPayment(pago.id(),pago.version(),"Anulación de prueba");try(var datos=fuentes.periodo(java.time.YearMonth.from(fecha))){assertThat(datos.toList()).isEmpty();}assertThat(contar("fiscal_609_hecho")).isEqualTo(1);
+  });
+ }
+
  @Test void retencionAlDocumentoVentaLiquidaCreditoConHistoriaIndependiente(){retencionVentaDocumento(false);}
  @Test void retencionAlDocumentoVentaContadoConservaCobroNeto(){retencionVentaDocumento(true);}
  private void retencionVentaDocumento(boolean contado){

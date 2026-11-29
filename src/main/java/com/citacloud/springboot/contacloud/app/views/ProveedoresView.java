@@ -25,6 +25,7 @@ import java.util.*;
 @PageTitle("Proveedores | ContaCloud")
 @PermitAll
 public class ProveedoresView extends VerticalLayout implements BeforeEnterObserver {
+    @org.springframework.beans.factory.annotation.Autowired private FiscalExteriorService exterior;
     private final SupplierService service;
     private final EmpresaModuloService modulos;
     private final TextField buscar=new TextField("Buscar");
@@ -95,6 +96,7 @@ public class ProveedoresView extends VerticalLayout implements BeforeEnterObserv
             new AppDetailSection("INFORMACIÓN COMERCIAL").field("Condición de pago",p.condicionPagoNombre()).field("Moneda predeterminada",p.monedaCodigo()),
             new AppDetailSection("CONTACTO").field("Contacto",p.contacto()).field("Teléfono",p.telefonoContacto()),
             new AppDetailSection("DIRECCIÓN").field("Dirección",p.direccion()),new AppDetailSection("NOTAS").field("Notas",p.notas()));contenido.addClassName("cc-supplier-detail");d.add(contenido);
+        if(p.tipo()==TipoProveedor.FOREIGN&&puede("proveedores.editar"))d.getFooter().add(new AppActionButton(ActionType.CONFIGURE,ButtonSize.MAIN,"Datos fiscales del proveedor extranjero",e->FiscalExteriorDialogs.proveedor(p.id(),exterior,()->{d.close();cargar();detalle(p.id());})));
         if(puede("proveedores.editar"))d.getFooter().add(new AppActionButton(ActionType.EDIT,ButtonSize.MAIN,"Editar proveedor",e->{d.close();formulario(p.id());}));
         if(p.activo()&&puede("proveedores.desactivar"))d.getFooter().add(new AppActionButton(ActionType.DEACTIVATE,ButtonSize.MAIN,"Desactivar proveedor",e->confirmarEstado(p,d)));
         if(!p.activo()&&puede("proveedores.reactivar"))d.getFooter().add(new AppActionButton(ActionType.ACTIVATE,ButtonSize.MAIN,"Reactivar proveedor",e->confirmarEstado(p,d)));

@@ -16,6 +16,7 @@ import java.util.*;
 
 @Service
 public class PurchaseInvoiceService {
+    @org.springframework.beans.factory.annotation.Autowired private Fiscal609HechoService fiscal609;
     private RetencionOperacionService retenciones;
     @org.springframework.beans.factory.annotation.Autowired public void integrarRetenciones(RetencionOperacionService r){retenciones=r;}
     private static final Set<Integer> PAGE_SIZES=Set.of(10,25,50,100);
@@ -166,6 +167,7 @@ public class PurchaseInvoiceService {
     private void apply(FacturaProveedor f,Validated v,TenantPrincipal p){List<LineaFacturaProveedor> result=new ArrayList<>();int n=1;for(var x:v.lines()){var c=x.calculated();var u=x.product().getUnidadMedida();result.add(new LineaFacturaProveedor(p.tenantId(),p.empresaId(),x.product().getId(),x.product().getCodigo(),c.description(),u==null?null:u.getNombre(),c.quantity(),c.unitPrice(),c.discount(),x.tax()==null?null:x.tax().getId(),c.taxName(),c.taxRate(),c.taxAmount(),c.grossSubtotal(),c.total(),n++));}var totals=calculations.totals(v.lines().stream().map(ValidLine::calculated).toList());f.reemplazarLineas(result);f.totales(totals.subtotal(),totals.discount(),totals.tax(),totals.total());}
     private void flushExistingLines(FacturaProveedor f){if(f.getId()==null||f.getLineas().isEmpty())return;f.reemplazarLineas(List.of());invoices.flush();}
     private FacturaProveedorDto registerNew(FacturaProveedor f,TenantPrincipal p,CondicionPago term,PagoFacturaProveedorInput payment){
+        if(fiscal609!=null)fiscal609.validarDocumento(f.getId());
         if(f.getLineas().isEmpty())throw new ReglaNegocioException("La factura debe tener al menos una línea.");
         UUID key=payment!=null&&payment.claveIdempotencia()!=null?payment.claveIdempotencia():UUID.randomUUID();
         CuentaPagar payable=null;

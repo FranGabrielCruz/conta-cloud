@@ -39,6 +39,13 @@ class FacturaPosDocumentoServiceTest {
         when(pagos.findByFacturaIdAndTenantIdAndEmpresaId(invoice,tenant,company)).thenReturn(Optional.empty());
     }
     @AfterEach void cleanup(){SecurityContextHolder.clearContext();}
+    @Test void fiscalNumberComesFromTheScopedHistoricalRegistry(){
+        var jdbc=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"fiscalJdbc",jdbc);
+        when(jdbc.queryForList(anyString(),eq(String.class),eq(tenant),eq(company),eq(invoice))).thenReturn(List.of("B0100000017"));
+        assertEquals("B0100000017",service.documento(f).ncf());
+        verify(jdbc).queryForList(anyString(),eq(String.class),eq(tenant),eq(company),eq(invoice));
+    }
     @Test void historicalSnapshotNeverQueriesCurrentIssuerAndPreservesConfirmedAmounts() {
         var document=service.documento(f);
         assertEquals("Empresa histórica",document.issuer().name());assertEquals("Caja histórica",document.cashRegister());

@@ -18,8 +18,6 @@ import jakarta.annotation.security.PermitAll;
 
 
 
-@RouteAlias(value = "fiscal/608", layout = MainLayout.class)
-@RouteAlias(value = "fiscal/609", layout = MainLayout.class)
 @RouteAlias(value = "fiscal/it-1", layout = MainLayout.class)
 @RouteAlias(value = "fiscal/ir-17", layout = MainLayout.class)
 @RouteAlias(value = "presupuestos", layout = MainLayout.class)

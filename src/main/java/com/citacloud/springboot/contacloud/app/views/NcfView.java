@@ -23,6 +23,8 @@ import java.util.*;
 @Route(value="fiscal/ncf",layout=MainLayout.class)
 @PageTitle("NCF | ContaCloud") @PermitAll
 public class NcfView extends VerticalLayout implements BeforeEnterObserver {
+    @org.springframework.beans.factory.annotation.Autowired private ComprobanteFiscalRegistroService registro;
+    @org.springframework.beans.factory.annotation.Autowired private AnulacionFiscalService anulaciones;
     private final SecuenciaFiscalAdminService secuencias;
     private final ComprobanteFiscalService comprobantes;
     private final EmpresaModuloService modulos;
@@ -62,6 +64,7 @@ public class NcfView extends VerticalLayout implements BeforeEnterObserver {
         var x=secuencias.obtener(id);var d=dialog("NCF — "+x.comprobante());
         d.add(new AppDetailSection("Información").field("Comprobante",x.comprobante()).field("Prefijo",x.prefijo()).field("Número inicial",Long.toString(x.numeroInicial())).field("Número final",limite(x.numeroFinal())).field("Número actual",Long.toString(x.numeroActual())).field("Siguiente número",Long.toString(x.siguiente())).field("Disponibles",limite(x.disponibles())).field("Estado",x.estado()).field("Vencimiento",x.vencimiento()==null?"Sin vencimiento":x.vencimiento().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
         d.add(new AppDetailSection("Uso").field("Utilizados",Long.toString(Math.max(0,x.numeroActual()-x.numeroInicial()+1))).field("Disponibles",limite(x.disponibles())));
+        d.add(new AppActionButton(ActionType.VIEW,ButtonSize.MAIN,"Ver comprobantes NCF asignados",e->new ComprobantesAsignadosDialog(x.id(),registro,anulaciones).open()));
         if(x.proximaAgotarse())d.add(new Paragraph("Quedan "+x.disponibles()+" NCF disponibles."));
         if("Agotada".equals(x.estado()))d.add(new Paragraph("La secuencia NCF se encuentra agotada. Registra una nueva secuencia para continuar utilizando este tipo de comprobante."));
         if(has("secuencias.editar")||has("secuencias.desactivar"))d.getFooter().add(new AppActionButton(ActionType.EDIT,ButtonSize.MAIN,"Editar",e->{d.close();editar(x);}));

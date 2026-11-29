@@ -13,6 +13,7 @@ import java.util.*;
 /** Maps stored monetary values and historical labels. Does not perform accounting calculations. */
 @Service
 public class FacturaPosDocumentoService {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.JdbcTemplate fiscalJdbc;
     private final EmpresaRepository empresas; private final DatosEmpresaRepository datos;
     private final LineaFacturaVentaRepository lineas; private final PagoVentaRepository pagos;
     private final AplicacionPagoVentaRepository aplicaciones;
@@ -59,9 +60,10 @@ public class FacturaPosDocumentoService {
         }
         if(legacy)footer.add("Emisor actual: esta factura no conserva su identidad histórica.");
         var fecha=e.getZona()==null?f.getConfirmadaEn().toLocalDateTime():f.getConfirmadaEn().atZoneSameInstant(ZoneId.of(e.getZona())).toLocalDateTime();
-        // No fiscal type/NCF is stored by the current sales_invoice schema. Never invent either.
+        var comprobantes=fiscalJdbc==null?List.<String>of():fiscalJdbc.queryForList("SELECT ncf FROM comprobante_fiscal_emitido WHERE tenant_id=? AND empresa_id=? AND origen_tipo='FACTURA' AND origen_id=?",String.class,f.getTenantId(),f.getEmpresaId(),f.getId());
+        String ncf=comprobantes.isEmpty()?null:comprobantes.getFirst();
         return new PosInvoiceDocument(new PosInvoiceDocument.Issuer(e.getNombre(),e.getIdentificacion(),e.getDireccion(),e.getTelefono(),e.getPais()),
-                "FACTURA",null,f.getNumero(),fecha,e.getCaja(),f.getVendedorNombre(),new PosInvoiceDocument.Customer(f.getClienteNombre(),f.getClienteIdentificacion()),
+                "FACTURA",ncf,f.getNumero(),fecha,e.getCaja(),f.getVendedorNombre(),new PosInvoiceDocument.Customer(f.getClienteNombre(),f.getClienteIdentificacion()),
                 detalle.stream().map(l->new PosInvoiceDocument.Item(l.getCantidad(),l.getDescripcion(),l.getTotal())).toList(),
                 f.getSubtotal(),f.getDescuentoTotal(),impuestos.entrySet().stream().map(t->new PosInvoiceDocument.AmountLine(t.getKey(),t.getValue())).toList(),
                 f.getTotal(),f.getMonedaCodigo(),medios,f.getCambio(),footer,false,f.getCondicionPago(),f.getRecargoTotal(),f.getRecibido());

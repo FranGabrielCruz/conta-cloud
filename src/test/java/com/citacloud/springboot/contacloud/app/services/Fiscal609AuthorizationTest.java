@@ -1,0 +1,14 @@
+package com.citacloud.springboot.contacloud.app.services;
+import com.citacloud.springboot.contacloud.app.dto.Fiscal609Dto.*;import com.citacloud.springboot.contacloud.app.repositories.Fiscal609Repository;import com.citacloud.springboot.contacloud.app.security.TenantPrincipal;
+import org.junit.jupiter.api.*;import org.springframework.context.annotation.*;import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;import org.springframework.security.access.AccessDeniedException;import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;import org.springframework.security.core.context.SecurityContextHolder;import org.springframework.jdbc.core.JdbcTemplate;import java.util.*;import java.time.YearMonth;
+import static org.assertj.core.api.Assertions.*;import static org.mockito.Mockito.*;
+class Fiscal609AuthorizationTest {
+ @Configuration @EnableMethodSecurity static class Config {
+  @Bean EmpresaModuloService empresaModuloService(){var m=mock(EmpresaModuloService.class);when(m.habilitado(anyString())).thenReturn(true);return m;}
+  @Bean Fiscal609Repository fuentes(){return mock(Fiscal609Repository.class);}
+  @Bean JdbcTemplate jdbc(){return mock(JdbcTemplate.class);}
+  @Bean Fiscal609Service service(Fiscal609Repository f,JdbcTemplate j){return new Fiscal609Service(f,new Fiscal609Formato(),j,mock(IdempotentOperationService.class),mock(AuditoriaService.class));}
+ }
+ @AfterEach void limpiar(){SecurityContextHolder.clearContext();}
+ @Test void sinPermisosNoConsultaGeneraDescargaNiEditaOrigen(){var p=new TenantPrincipal(UUID.randomUUID(),UUID.randomUUID(),"TEST","Test","test","",true,Set.of());SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(p,null,p.getAuthorities()));try(var c=new AnnotationConfigApplicationContext(Config.class)){var s=c.getBean(Fiscal609Service.class);clearInvocations(c.getBean(JdbcTemplate.class));var mes=YearMonth.of(2026,11);var id=UUID.randomUUID();assertThatThrownBy(()->s.consultar(new Filtro(mes,null,null,"",0,10))).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.detalle(mes,id)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.previsualizar(mes)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.incidencias(mes,0)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.validar(mes)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.generar(new Generar(mes,id))).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.descargar(id)).isInstanceOf(AccessDeniedException.class);assertThatThrownBy(()->s.historial(mes,0)).isInstanceOf(AccessDeniedException.class);verifyNoInteractions(c.getBean(JdbcTemplate.class),c.getBean(Fiscal609Repository.class));}}
+}

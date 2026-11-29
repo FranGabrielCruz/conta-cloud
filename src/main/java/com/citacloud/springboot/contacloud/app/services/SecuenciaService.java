@@ -9,6 +9,7 @@ import java.util.UUID;
 
 @Service
 public class SecuenciaService {
+    @org.springframework.beans.factory.annotation.Autowired private ComprobanteFiscalRegistroService registro;
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(SecuenciaService.class);
     private final JdbcTemplate jdbc;
     private final AuditoriaService auditoria;
@@ -37,7 +38,7 @@ public class SecuenciaService {
         auditoria.registrar("GENERAR_NUMERO", "Secuencia", secuenciaId, detalle);
         if(agotada)auditoria.registrar("FISCAL_SEQUENCE_EXHAUSTED","Secuencia",secuenciaId,detalle);
         LOG.info("event=FiscalNumberAssigned tenantId={} companyId={} sequenceId={} number={} traceId={}",tenantId,empresaId,secuenciaId,siguiente,trace);
-        return datos.prefijo() + String.format("%0" + datos.longitud() + "d", siguiente);
+        String ncf=datos.prefijo() + String.format(java.util.Locale.ROOT,"%0" + datos.longitud() + "d", siguiente);if(registro!=null)registro.conservarNumero(secuenciaId,ncf);return ncf;
     }
     private record DatosSecuencia(long valorActual, int longitud, String prefijo,Long numeroFinal,java.time.LocalDate vencimiento,boolean activo,boolean comprobanteActivo) {}
 }
