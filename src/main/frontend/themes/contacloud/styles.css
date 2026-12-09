@@ -1696,3 +1696,37 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 .cc-fiscal-609 [data-validation="error"] .cc-606-indicator-value { color:var(--lumo-error-text-color); }
 @media(max-width:1000px){.cc-fiscal-609 .cc-606-indicators{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:600px){.cc-fiscal-609 .cc-606-indicators{grid-template-columns:1fr;}}
+
+/* Fiscal 607: period-wide summaries remain independent of consultation filters. */
+.cc-fiscal-607 { gap: 18px; }
+.cc-607-filters { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; width: 100%; align-items: end; }
+.cc-607-filters > * { width: 100%; min-width: 0; }
+.cc-607-card { box-sizing: border-box; width: 100%; padding: 20px; border: 1px solid var(--lumo-contrast-10pct); border-radius: 12px; background: var(--lumo-base-color); }
+.cc-607-card h2 { font-size: var(--lumo-font-size-s); margin: 0 0 16px; color: var(--lumo-secondary-text-color); }
+.cc-607-indicators { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 18px; }
+.cc-607-indicator { display: flex; flex-direction: column; gap: 8px; font-size: var(--lumo-font-size-s); }
+.cc-607-indicator span:last-child { font-size: var(--lumo-font-size-l); font-variant-numeric: tabular-nums; }
+.cc-607-secondary { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.cc-607-applicability { display: block; margin-top: 18px; padding: 12px; border-radius: 8px; }
+.cc-607-neutral { background: var(--lumo-contrast-5pct); }
+.cc-607-review { background: #fff5dd; color: #704500; border-radius: 8px; padding: 12px; }
+.cc-607-validation { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; width: 100%; box-sizing: border-box; }
+.cc-607-validation p { flex-basis: 100%; margin: 0; }
+.cc-607-detail .cc-detail-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px; }
+.cc-fiscal-607 .cc-action-main, .cc-607-dialog .cc-action-main { width: 40px; min-width: 40px; height: 40px; padding: 0; }
+.cc-fiscal-607 .cc-action-icon, .cc-607-dialog .cc-action-icon { width: 22px; height: 22px; }
+@media(max-width: 1024px) { .cc-607-filters,.cc-607-detail .cc-detail-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .cc-607-indicators { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width: 600px) { .cc-607-filters,.cc-607-detail .cc-detail-grid { grid-template-columns: minmax(0,1fr); } .cc-607-indicators { grid-template-columns: repeat(2,minmax(0,1fr)); } .cc-607-card { padding: 14px; } }
+
+/* 607: una única señal de estado, sin paneles vacíos de validación. */
+.cc-fiscal-607 { gap:16px; }
+.cc-607-status { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:16px; padding:10px 12px; border-radius:8px; }
+.cc-607-status > span { flex:1 1 280px; min-width:0; overflow-wrap:anywhere; }
+.cc-607-status-success { color:var(--lumo-success-text-color); background:var(--lumo-success-color-10pct); }
+.cc-607-status-warning { color:#704500; background:#fff5dd; }
+.cc-607-status-error { color:var(--lumo-error-text-color); background:var(--lumo-error-color-10pct); }
+.cc-607-status-info { color:var(--lumo-primary-text-color); background:var(--lumo-primary-color-10pct); }
+.cc-607-context { display:block; margin-top:10px; color:var(--lumo-secondary-text-color); font-size:var(--lumo-font-size-s); }
+.cc-607-indicator { min-width:0; overflow-wrap:anywhere; }
+.cc-607-dialog .cc-detail-value { overflow-wrap:anywhere; }
+@media(max-width:600px){.cc-fiscal-607 .cc-page-header{flex-wrap:wrap;}.cc-607-status > span{flex-basis:100%;}}

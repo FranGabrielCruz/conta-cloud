@@ -175,6 +175,7 @@ public class DevolucionesVentasDialog extends Dialog {
     private void verDevolucion(DevolucionVentaImpresionResumenDto devolucion){
         var dialogo=new Dialog();
         dialogo.setHeaderTitle("DEVOLUCIÓN " + devolucion.numero());
+        if(com.citacloud.springboot.contacloud.app.security.TenantContext.principalActual().permisos().contains("fiscal_607.configurar"))dialogo.add(new com.vaadin.flow.component.html.Anchor("/ventas/clasificacion-fiscal/CREDIT_NOTE/"+devolucion.id(),"Clasificación fiscal del documento"));
         dialogo.setWidth("min(760px,96vw)");
         dialogo.add(new AppDetailSection("Información general")
             .field("Fecha/Hora",DATE_TIME.format(devolucion.fecha()))

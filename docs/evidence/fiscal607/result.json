@@ -1,0 +1,162 @@
+﻿{
+    "officialSource":  "https://dgii.gov.do/herramientas/formularios/pre-validacion/Documents/Pre_Validado.zip",
+    "assemblyVersion":  "4.0.0.9",
+    "officialExeSha256":  "135dc35d56cc15735fa869947b4d093491c4ca60c4cdf57a4285e029daf9c752",
+    "checkedAtUtc":  "2026-12-09T01:19:22.0739503Z",
+    "execution":  "Unmodified official DGII parser invoked locally; form never shown; no filing or data transmission",
+    "results":  [
+                    {
+                        "case":  "invoice_exempt",
+                        "file":  "invoice_exempt.txt",
+                        "fileSha256":  "834d4e0a0983c535c3fc89dfdbc24488d856fd4bfe1b27927e203dbb7d058481",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "invoice_itbis",
+                        "file":  "invoice_itbis.txt",
+                        "fileSha256":  "eb52b8e2414ff0c6f0a8c809666768f450f4e72ec0038d9a6f1497ddbba8b300",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "credit_note_fiscal",
+                        "file":  "credit_note_fiscal.txt",
+                        "fileSha256":  "fc87a953f4b47c284a773e10b6b209dfdc0a275e49333f80521e3bb720b9d577",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "credit_note_consumer",
+                        "file":  "credit_note_consumer.txt",
+                        "fileSha256":  "c8863676b9ebb264abc87bb7a6579dbd39a6fe20b9af4371f7ac2937a1a9abe8",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "credit_note_anonymous",
+                        "file":  "credit_note_anonymous.txt",
+                        "fileSha256":  "8bf77e96b756cf2df364e38b6168e60427ebf14e74fc2f9ed822324b82316329",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "debit_note",
+                        "file":  "debit_note.txt",
+                        "fileSha256":  "898a4c452dbd42916c6007b69a1e90f393b676e786d4fdf2ee416a8c4d1d1521",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "consumer_boundary",
+                        "file":  "consumer_boundary.txt",
+                        "fileSha256":  "01b7d9ef6d060c5718684619869345084e1cbefd42e2074cc4a29c7324ab8646",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "same_month_retention",
+                        "file":  "same_month_retention.txt",
+                        "fileSha256":  "89b97caf31c89a6fd29cc67661a78f3c520241a87a20e2e5e73deb7fe4ba9b85",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "later_retention",
+                        "file":  "later_retention.txt",
+                        "fileSha256":  "04f5b12361e592de2e1e2d1b2ea43c55676e0a890d09df773e28e130ad208a5a",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "partial_retentions",
+                        "file":  "partial_retentions.txt",
+                        "fileSha256":  "89b97caf31c89a6fd29cc67661a78f3c520241a87a20e2e5e73deb7fe4ba9b85",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "taxes_payment_forms",
+                        "file":  "taxes_payment_forms.txt",
+                        "fileSha256":  "d860567cf7488d02b97b3c9fc2defdd34aeaa789ee5fda6939b72191ad6ce732",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "explicit_applicable_zero",
+                        "file":  "explicit_applicable_zero.txt",
+                        "fileSha256":  "948d6823726cbbe376e8f2e22e2bcfa692d05f56a975e5315058ee96088e0eb2",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "foreign_currency_dop",
+                        "file":  "foreign_currency_dop.txt",
+                        "fileSha256":  "f89a64addd2d48c9ceb2db0266b5e94791cc4555d7fa62f9aa22f9f5a70ea655",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "multiple_detail_and_consumer",
+                        "file":  "multiple_detail_and_consumer.txt",
+                        "fileSha256":  "a418b33f1b88cfdd0ee8526dce04cc551f9f5e1bf36704000c083a6327b35206",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "may2018_boundary",
+                        "file":  "may2018_boundary.txt",
+                        "fileSha256":  "d7b4d529bbfc22cd841865fed9daac6c2a48170376bfaa5af5b781ba4a883802",
+                        "expectedValid":  true,
+                        "officialErrors":  0,
+                        "passed":  true,
+                        "messages":  ""
+                    },
+                    {
+                        "case":  "negative_missing_ncf",
+                        "file":  "negative_missing_ncf.txt",
+                        "fileSha256":  "4e382e1ef93a22e81f79a6f00a6cde3114dcce159266a9b1e96b841f4c195942",
+                        "expectedValid":  false,
+                        "officialErrors":  1,
+                        "passed":  true,
+                        "messages":  "1. Detalle:Linea: 1:Debe ingresar un NCF válido\r\n"
+                    },
+                    {
+                        "case":  "negative_perceived_zero",
+                        "file":  "negative_perceived_zero.txt",
+                        "fileSha256":  "b8dbbee9bb88148d74d62845ad7eda349b8c57f3b4fd814396c1b576471fba1d",
+                        "expectedValid":  false,
+                        "officialErrors":  1,
+                        "passed":  true,
+                        "messages":  "1. Detalle:Linea:1 ITBIS percibido no debe contener valores\r\n"
+                    }
+                ]
+}

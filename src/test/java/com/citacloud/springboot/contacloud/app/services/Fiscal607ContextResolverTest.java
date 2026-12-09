@@ -1,0 +1,35 @@
+package com.citacloud.springboot.contacloud.app.services;
+
+import com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.*;
+import com.citacloud.springboot.contacloud.app.dto.Fiscal607Dto.*;
+import org.junit.jupiter.api.Test;
+import java.time.*;
+import java.util.*;
+import java.math.BigDecimal;
+import static org.assertj.core.api.Assertions.*;
+import static com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.ResolutionStatus.*;
+
+class Fiscal607ContextResolverTest {
+ final Fiscal607ContextResolver resolver=new Fiscal607ContextResolver();
+ final UUID tenant=UUID.randomUUID(),company=UUID.randomUUID();
+ final YearMonth period=YearMonth.of(2026,12);
+ final LocalDate beginning=LocalDate.of(2018,7,1);
+ CompanyFact fact(boolean electronic,LocalDate since){return new CompanyFact(UUID.randomUUID(),beginning,"GENERAL",electronic,since,"1","Evidencia fiscal de prueba");}
+ Rule rule(){return new Rule("DGII-607-2018-07",beginning,null,new BigDecimal("250000"),"DOP",Fiscal607Motor.FORMAT);}
+ Format format(){return new Format(Fiscal607Motor.FORMAT,LocalDate.of(2018,5,1),null,true);}
+ Context resolve(CompanyFact fact){return resolver.resolve(tenant,company,period,new CompanyFacts("101-11111-1",List.of(fact),false),List.of(rule()),List.of(format()));}
+ @Test void resolvesAutomaticallyWithoutAnyManual607Policy(){var c=resolve(fact(false,null));assertThat(c.canCalculate()).isTrue();assertThat(c.resolutionStatus()).isEqualTo(RESOLVED);assertThat(c.ruleVersion()).isEqualTo(rule().version());assertThat(c.formatVersion()).isEqualTo(format().version());assertThat(c.tenantId()).isEqualTo(tenant);assertThat(c.companyId()).isEqualTo(company);assertThat(c.status()).isEqualTo(ApplicabilityStatus.APPLICABLE);}
+ @Test void missingFiscalIdIsACompanyFactNotAnEngineVersion(){var c=resolver.resolve(tenant,company,period,new CompanyFacts(null,List.of(),false),List.of(rule()),List.of(format()));assertThat(c.issue().reasonCode()).isEqualTo("COMPANY_FISCAL_ID_MISSING");assertThat(c.resolutionStatus()).isEqualTo(CONFIGURATION_REQUIRED);assertThat(c.canCalculate()).isFalse();}
+ @Test void noCompanyHistoryIdentifiesTheMissingFact(){var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(),false),List.of(rule()),List.of(format()));assertThat(c.issue().reasonCode()).isEqualTo("COMPANY_FISCAL_STATUS_MISSING");assertThat(c.issue().configurationTarget()).isEqualTo("/empresa/datos-fiscales");}
+ @Test void electronicIssuerWithoutEffectiveDateIsActionable(){var c=resolve(fact(true,null));assertThat(c.issue().reasonCode()).isEqualTo("ELECTRONIC_ISSUER_EFFECTIVE_DATE_MISSING");assertThat(c.issue().message()).isEqualTo("Falta la fecha de inicio como emisor electrónico.");assertThat(c.canCalculate()).isFalse();}
+ @Test void juneAndAugustUseTheHistoricalElectronicStart(){var facts=new CompanyFacts("101111111",List.of(fact(true,LocalDate.of(2026,7,15))),false);var june=resolver.resolve(tenant,company,YearMonth.of(2026,6),facts,List.of(rule()),List.of(format()));var august=resolver.resolve(tenant,company,YearMonth.of(2026,8),facts,List.of(rule()),List.of(format()));assertThat(june.policy().electronicMode()).isEqualTo("TRADICIONAL");assertThat(august.policy().electronicMode()).isEqualTo("ELECTRONICA_TOTAL");}
+ @Test void transitionKeepsConventionalDocumentsReportable(){var facts=new CompanyFacts("101111111",List.of(fact(true,LocalDate.of(2026,7,15))),false);var july=resolver.resolve(tenant,company,YearMonth.of(2026,7),facts,List.of(rule()),List.of(format()));assertThat(july.policy().electronicMode()).isEqualTo("TRANSICION");assertThat(july.status()).isEqualTo(ApplicabilityStatus.APPLICABLE);}
+ @Test void changesWithEffectiveDatesDoNotRewriteEarlierPeriods(){var previous=fact(false,null);var next=new CompanyFact(UUID.randomUUID(),LocalDate.of(2026,7,15),"GENERAL",true,LocalDate.of(2026,7,15),"1","Autorización DGII");var facts=new CompanyFacts("101111111",List.of(next,previous),false);assertThat(resolver.resolve(tenant,company,YearMonth.of(2026,6),facts,List.of(rule()),List.of(format())).fiscalRegimeVersion()).isEqualTo(previous.id());assertThat(resolver.resolve(tenant,company,YearMonth.of(2026,8),facts,List.of(rule()),List.of(format())).fiscalRegimeVersion()).isEqualTo(next.id());assertThat(resolver.resolve(tenant,company,YearMonth.of(2026,7),facts,List.of(rule()),List.of(format())).canCalculate()).isTrue();}
+ @Test void missingRuleIsASystemIssueWithoutAnEditDestination(){var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(fact(false,null)),false),List.of(),List.of(format()));assertThat(c.resolutionStatus()).isEqualTo(SYSTEM_CONFIGURATION_ERROR);assertThat(c.issue().reasonCode()).isEqualTo("FISCAL_RULE_NOT_FOUND");assertThat(c.issue().configurationTarget()).isNull();}
+ @Test void overlappingRulesNeverSelectAnArbitraryVersion(){var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(fact(false,null)),false),List.of(rule(),rule()),List.of(format()));assertThat(c.issue().reasonCode()).isEqualTo("MULTIPLE_RULE_VERSIONS_FOUND");}
+ @Test void missingFormatIsASystemIssue(){var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(fact(false,null)),false),List.of(rule()),List.of());assertThat(c.issue().reasonCode()).isEqualTo("FORMAT_VERSION_NOT_FOUND");assertThat(c.issue().configurationTarget()).isNull();}
+ @Test void multipleFormatsDoNotSelectTheFirst(){var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(fact(false,null)),false),List.of(rule()),List.of(format(),format()));assertThat(c.issue().reasonCode()).isEqualTo("MULTIPLE_FORMAT_VERSIONS_FOUND");}
+ @Test void expiredRuleDoesNotApplyToTheWholeMonth(){var r=new Rule("EXPIRED",beginning,period.atDay(15),new BigDecimal("250000"),"DOP",format().version());var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(fact(false,null)),false),List.of(r),List.of(format()));assertThat(c.canCalculate()).isFalse();}
+ @Test void actualProductionEvidenceCannotBeIgnored(){var c=resolver.resolve(tenant,company,period,new CompanyFacts("101111111",List.of(fact(false,null)),true),List.of(rule()),List.of(format()));assertThat(c.resolutionStatus()).isEqualTo(FISCAL_REVIEW_REQUIRED);assertThat(c.issue().reasonCode()).isEqualTo("HISTORICAL_FISCAL_DATA_INCONSISTENT");}
+ @Test void electronicDocumentsAreExcludedWhileConventionalOnesStillDetermineObligation(){var c=resolve(fact(true,LocalDate.of(2026,7,15)));var b=Fiscal607Fixtures.invoice("B0100000001","100");var e=Fiscal607Fixtures.invoice("E310000000001","200");var motor=new Fiscal607Motor();var result=motor.prepare(Fiscal607Fixtures.NOV,c.policy(),List.of(b,e));assertThat(result.applicability().status()).isEqualTo(ApplicabilityStatus.APPLICABLE);assertThat(result.occurrences()).hasSize(1);assertThat(result.summary().economicInvoiced()).isEqualByComparingTo("100");assertThat(motor.prepare(Fiscal607Fixtures.NOV,c.policy(),List.of(e)).applicability().status()).isEqualTo(ApplicabilityStatus.NOT_APPLICABLE);}
+}

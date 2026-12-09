@@ -101,7 +101,7 @@ public final class PhaseTwoNavigation {
             item("Impuestos", "fiscal/impuestos", "MONEY", "IMPUESTOS", "impuestos.ver", "Administra los impuestos utilizados en las operaciones fiscales de la empresa."),
             item("Retenciones", "fiscal/retenciones", "MONEY_WITHDRAW", FISCAL, "fiscal_retenciones.ver", "Administra las reglas de retención utilizadas en las operaciones fiscales de la empresa."),
             item("606", "fiscal/606", "TABLE", FISCAL, "fiscal_606.ver", "Consulta, validación y generación fiscal de compras."),
-            item("607", "fiscal/607", "TABLE", FISCAL, "fiscal_607.ver", placeholder("607")),
+            item("607", "fiscal/607", "TABLE", FISCAL, "fiscal_607.ver", "Consulta, validación y preparación fiscal de ventas del período."),
             item("608", "fiscal/608", "TABLE", FISCAL, "fiscal_608.ver", "Consulta, validación y generación de comprobantes fiscales anulados."),
             item("609", "fiscal/609", "TABLE", FISCAL, "fiscal_609.ver", "Consulta, validación y generación de pagos por servicios al exterior."),
             item("IT-1", "fiscal/it-1", "CLIPBOARD_TEXT", FISCAL, "fiscal_it1.ver", placeholder("IT-1")),

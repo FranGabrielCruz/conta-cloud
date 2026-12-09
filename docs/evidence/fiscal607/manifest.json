@@ -1,0 +1,103 @@
+[ {
+  "issuer" : "101111111",
+  "file" : "invoice_exempt.txt",
+  "name" : "invoice_exempt",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "invoice_itbis.txt",
+  "name" : "invoice_itbis",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "credit_note_fiscal.txt",
+  "name" : "credit_note_fiscal",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "credit_note_consumer.txt",
+  "name" : "credit_note_consumer",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "credit_note_anonymous.txt",
+  "name" : "credit_note_anonymous",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "debit_note.txt",
+  "name" : "debit_note",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "consumer_boundary.txt",
+  "name" : "consumer_boundary",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "same_month_retention.txt",
+  "name" : "same_month_retention",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "later_retention.txt",
+  "name" : "later_retention",
+  "period" : "202612",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "partial_retentions.txt",
+  "name" : "partial_retentions",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "taxes_payment_forms.txt",
+  "name" : "taxes_payment_forms",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "explicit_applicable_zero.txt",
+  "name" : "explicit_applicable_zero",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "foreign_currency_dop.txt",
+  "name" : "foreign_currency_dop",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "multiple_detail_and_consumer.txt",
+  "name" : "multiple_detail_and_consumer",
+  "period" : "202611",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "may2018_boundary.txt",
+  "name" : "may2018_boundary",
+  "period" : "201805",
+  "expectedValid" : true
+}, {
+  "issuer" : "101111111",
+  "file" : "negative_missing_ncf.txt",
+  "name" : "negative_missing_ncf",
+  "period" : "202611",
+  "expectedValid" : false
+}, {
+  "issuer" : "101111111",
+  "file" : "negative_perceived_zero.txt",
+  "name" : "negative_perceived_zero",
+  "period" : "202611",
+  "expectedValid" : false
+} ]

@@ -118,6 +118,7 @@ public class UltimasFacturasDialog extends Dialog {
     private void abrirDetalle(FacturaVentaResumenDto seleccion){
         try{FacturaVentaDetalleDto factura=service.detalle(seleccion.id());Dialog detalle=new Dialog();detalle.setHeaderTitle("FACTURA "+factura.numero());
             detalle.setWidth("min(980px, 96vw)");detalle.setHeight("min(760px, 94vh)");detalle.addClassName("cc-latest-invoice-detail");
+            if(com.citacloud.springboot.contacloud.app.security.TenantContext.principalActual().permisos().contains("fiscal_607.configurar"))detalle.add(new com.vaadin.flow.component.html.Anchor("/ventas/clasificacion-fiscal/INVOICE/"+seleccion.id(),"Clasificación fiscal del documento"));
             AppDetailSection cabecera=new AppDetailSection("INFORMACIÓN GENERAL").field("Fecha/Hora",fechaHora(factura.fechaHora()))
                     .field("Cliente",factura.cliente()).field("RNC/Cédula",valor(factura.identificacion())).field("Estado",estado(factura.estado()))
                     .field("Moneda",factura.moneda()).field("Condición de pago",factura.condicionPago()).field("Vendedor",factura.vendedor());
