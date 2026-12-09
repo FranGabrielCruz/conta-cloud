@@ -1,0 +1,24 @@
+{
+  "report": "608",
+  "specificationVersion": "3.0",
+  "reviewedOn": "2026-12-09",
+  "formatVersion": "608-CONSOLIDADO-v3",
+  "ruleVersion": "608-NG07-2018-v3",
+  "generatorVersion": "608-SERIALIZER-v3",
+  "certificationStatus": "PENDING_VALIDATION",
+  "serializedDetailDateSource": "UNRESOLVED",
+  "productionExportEnabled": false,
+  "operationalCancellationEnabled": false,
+  "externalValidationExecuted": false,
+  "submittedToDgii": false,
+  "officialGoldenFile": null,
+  "internalCandidateReference": "src/test/resources/fiscal/608/candidate-issue-date.txt",
+  "internalReferenceIsOfficialEvidence": false,
+  "requiredBeforeEnabling": [
+    "Reconcile normative and instructional detail-date semantics",
+    "Record the exact encoding, line endings, EOF, filename and accepted volume contract",
+    "Validate a real reference with the applicable external technical procedure",
+    "Record evidence scoped to rule, format, catalog, generator, periods and scenarios",
+    "Validate the operational eligibility matrix and delivery evidence before destructive actions"
+  ]
+}

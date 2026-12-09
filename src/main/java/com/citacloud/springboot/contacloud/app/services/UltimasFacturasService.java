@@ -19,6 +19,7 @@ public class UltimasFacturasService {
     @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('VENTAS') and hasAuthority('facturas.ver')")
     public Fiscal608Dto.Comprobante comprobanteFiscal(UUID id){return registroFiscal==null?null:registroFiscal.porFactura(id);}
     public List<Fiscal608Dto.Motivo> motivosAnulacion(UUID id,LocalDate fecha){return anulaciones.motivos(id,fecha);}
+    public Fiscal608ContextoDto.Plan evaluarAnulacion(UUID id){return anulaciones.evaluar(id);}
     public UUID anularComprobante(UUID id,Fiscal608Dto.Anular entrada){return anulaciones.anular(id,entrada);}
     public static final int TAMANO_PAGINA = PosPaginationPolicy.DIALOG_DEFAULT_PAGE_SIZE;
     private static final UUID SUCURSAL_MARCADOR = new UUID(0L,0L);

@@ -24,15 +24,15 @@ public class Fiscal607Service {
  @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('FISCAL') and hasAuthority('fiscal_607.ver')")
  public Consultation consultar(Filter filter){
   validateFilter(filter);long revision=sources.revision(false);var latest=fullCompany()?latest(filter.period()):null;Prepared prepared;
-  if(fullCompany()&&latest!=null&&latest.sourceRevision()==revision)prepared=latest.prepared();else prepared=prepare(filter.period());
+  if(fullCompany()&&latest!=null&&latest.sourceRevision()==revision&&latest.prepared().context()!=null)prepared=latest.prepared();else prepared=prepare(filter.period());
   List<Occurrence> rows;long matchingTotal;
-  if(fullCompany()&&latest!=null&&latest.sourceRevision()==revision){var page=sources.datasetPage(latest.id(),filter);rows=page.records();matchingTotal=page.total();}
+  if(fullCompany()&&latest!=null&&latest.sourceRevision()==revision&&latest.prepared().context()!=null){var page=sources.datasetPage(latest.id(),filter);rows=page.records();matchingTotal=page.total();}
   else{var matching=prepared.occurrences().stream().filter(Occurrence::individual).filter(row->matches(row,filter)).toList();rows=matching.stream().skip((long)filter.page()*filter.pageSize()).limit(filter.pageSize()).toList();matchingTotal=matching.size();}
-  if(latest!=null&&latest.sourceRevision()!=revision)latest=new Dataset(latest.id(),latest.period(),latest.version(),latest.sourceRevision(),DatasetStatus.STALE,latest.hash(),latest.formatVersion(),latest.ruleVersion(),latest.calculatedAt(),null);
+  if(latest!=null&&(latest.sourceRevision()!=revision||latest.prepared().context()==null))latest=new Dataset(latest.id(),latest.period(),latest.version(),latest.sourceRevision(),DatasetStatus.STALE,latest.hash(),latest.formatVersion(),latest.ruleVersion(),latest.calculatedAt(),null);
   else if(latest!=null)latest=new Dataset(latest.id(),latest.period(),latest.version(),latest.sourceRevision(),latest.status(),latest.hash(),latest.formatVersion(),latest.ruleVersion(),latest.calculatedAt(),null);
   boolean ready=certified(prepared.formatVersion(),prepared.ruleVersion());String block=!fullCompany()?"La preparación oficial requiere acceso a todas las sucursales.":prepared.applicability().status()!=ApplicabilityStatus.APPLICABLE?prepared.applicability().reasonDescription():latest==null?"Valida el período completo antes de generar.":latest.status()==DatasetStatus.STALE?staleMessage():latest.status()!=DatasetStatus.VALID?"Corrige las incidencias y valida nuevamente.":!ready&&prepared.applicability().outputMode().hasTxt()?"La exportación definitiva requiere evidencia de prevalidación DGII para esta versión.":"";
   // The paginated contract never embeds the full dataset again in its metadata.
-  var overview=new Prepared(prepared.period(),prepared.applicability(),List.of(),prepared.consumerSummary(),prepared.summary(),prepared.incidents().stream().limit(20).toList(),prepared.formatVersion(),prepared.ruleVersion());
+  var overview=new Prepared(prepared.period(),prepared.applicability(),List.of(),prepared.consumerSummary(),prepared.summary(),prepared.incidents().stream().limit(20).toList(),prepared.formatVersion(),prepared.ruleVersion(),authorizedContext(prepared.context()));
   return new Consultation(rows,matchingTotal,overview,latest,ready,block);
  }
  @Transactional(readOnly=true) @PreAuthorize("@empresaModuloService.habilitado('FISCAL') and hasAuthority('fiscal_607.ver')")
@@ -86,13 +86,13 @@ public class Fiscal607Service {
   if(data.applicability().status()==ApplicabilityStatus.APPLICABLE){
    if(data.applicability().outputMode().hasTxt()&&!certified(data.formatVersion(),data.ruleVersion()))issues.add(new Incident(null,"PREVALIDATION_REQUIRED","La generación definitiva está pendiente de prevalidación fiscal.",true));
    var previous=fullCompany()?latest(period):null;
-   if(previous!=null&&(previous.status()==DatasetStatus.STALE||previous.sourceRevision()!=sources.revision(false)))issues.add(new Incident(null,"DATASET_CHANGED",staleMessage(),true));
+   if(previous!=null&&(previous.status()==DatasetStatus.STALE||previous.sourceRevision()!=sources.revision(false)||previous.prepared().context()==null))issues.add(new Incident(null,"DATASET_CHANGED",staleMessage(),true));
   }
   return new IncidentPage(issues.stream().skip((long)page*10).limit(10).toList(),issues.size());
  }
 
  @Transactional @PreAuthorize("@empresaModuloService.habilitado('FISCAL') and hasAuthority('fiscal_607.ver')")
- public Dataset preparar(YearMonth period){period(period);requireFullCompany();long revision=sources.revision(true);var previous=latest(period);if(previous!=null&&previous.sourceRevision()==revision&&previous.status()!=DatasetStatus.STALE)return new Dataset(previous.id(),previous.period(),previous.version(),previous.sourceRevision(),previous.status(),previous.hash(),previous.formatVersion(),previous.ruleVersion(),previous.calculatedAt(),null);var prepared=prepare(period);var ds=persist(period,revision,prepared,DatasetStatus.DRAFT,"Fiscal607Prepared");return new Dataset(ds.id(),ds.period(),ds.version(),ds.sourceRevision(),ds.status(),ds.hash(),ds.formatVersion(),ds.ruleVersion(),ds.calculatedAt(),null);}
+ public Dataset preparar(YearMonth period){period(period);requireFullCompany();long revision=sources.revision(true);var previous=latest(period);if(previous!=null&&previous.sourceRevision()==revision&&previous.status()!=DatasetStatus.STALE&&previous.prepared().context()!=null)return new Dataset(previous.id(),previous.period(),previous.version(),previous.sourceRevision(),previous.status(),previous.hash(),previous.formatVersion(),previous.ruleVersion(),previous.calculatedAt(),null);var prepared=prepare(period);var ds=persist(period,revision,prepared,DatasetStatus.DRAFT,"Fiscal607Prepared");return new Dataset(ds.id(),ds.period(),ds.version(),ds.sourceRevision(),ds.status(),ds.hash(),ds.formatVersion(),ds.ruleVersion(),ds.calculatedAt(),null);}
  private Dataset persist(YearMonth period,long revision,Prepared prepared,DatasetStatus status,String auditEvent){
   var p=TenantContext.principalActual();jdbc.update("INSERT INTO fiscal_607_periodo(tenant_id,empresa_id,periodo) VALUES(?,?,?) ON CONFLICT DO NOTHING",p.tenantId(),p.empresaId(),period.toString());
   Long version=jdbc.queryForObject("UPDATE fiscal_607_periodo SET ultima_version=ultima_version+1 WHERE tenant_id=? AND empresa_id=? AND periodo=? RETURNING ultima_version",Long.class,p.tenantId(),p.empresaId(),period.toString());
@@ -105,8 +105,8 @@ public class Fiscal607Service {
  public com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Context contexto(YearMonth period){period(period);return authorizedContext(prepare(period).context());}
  private static com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Context authorizedContext(com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Context c){
   if(c==null||c.issue()==null)return c;
-  var issue=c.issue();var permissions=TenantContext.principalActual().permisos();boolean permitted=fullCompany()&&("/empresas".equals(issue.configurationTarget())?permissions.containsAll(Set.of("empresas.ver","empresas.editar")):permissions.contains("EMPRESA_EDITAR"));
-  var safe=new com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Issue(issue.category(),issue.reasonCode(),issue.message(),issue.blocksGeneration(),permitted?issue.configurationTarget():null,TraceContext.currentOrCreate());
+  var issue=c.issue();
+  var safe=new com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Issue(issue.category(),issue.reasonCode(),issue.message(),issue.blocksGeneration(),null,TraceContext.currentOrCreate());
   return new com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Context(c.tenantId(),c.companyId(),c.period(),c.status(),c.resolutionStatus(),c.canCalculate(),c.ruleVersion(),c.formatVersion(),c.fiscalRegimeVersion(),c.electronicIssuer(),c.electronicIssuerSince(),c.policy(),safe);
  }
  private Prepared prepare(YearMonth period){
@@ -152,7 +152,7 @@ public class Fiscal607Service {
  private boolean certified(String version,String rule){Integer count=jdbc.queryForObject("SELECT count(*) FROM fiscal_607_certificacion WHERE format_version=? AND rule_version=?",Integer.class,version,rule);return count!=null&&count>0;}
  private String issuer(){var p=TenantContext.principalActual();String value=jdbc.queryForObject("SELECT identificacion_fiscal FROM empresas WHERE tenant_id=? AND id=?",String.class,p.tenantId(),p.empresaId());return value==null?null:value.replaceAll("[^0-9]","");}
  private static String issuerFromFile(byte[] bytes){var header=new String(bytes,StandardCharsets.US_ASCII).split("\\r?\\n",2)[0].split("\\|",-1);if(header.length!=4||!header[1].matches("[0-9]{9}|[0-9]{11}"))throw new ReglaNegocioException("El encabezado histórico no es válido.");return header[1];}
- private static void fresh(Dataset ds,long revision){if(ds.status()==DatasetStatus.STALE||ds.sourceRevision()!=revision)throw new ReglaNegocioException(ErrorCode.FISCAL_607_DATASET_STALE,staleMessage());}
+ private static void fresh(Dataset ds,long revision){if(ds.status()==DatasetStatus.STALE||ds.sourceRevision()!=revision||ds.prepared().context()==null)throw new ReglaNegocioException(ErrorCode.FISCAL_607_DATASET_STALE,staleMessage());}
  private static String staleMessage(){return "La información fiscal cambió después de la última validación. Debe validar nuevamente el período antes de generar.";}
  private static boolean matches(Occurrence row,Filter f){var d=row.source();String type=d.ncf()==null?"":d.ncf().substring(0,Math.min(3,d.ncf().length()));String search=Objects.toString(f.search(),"").trim().toLowerCase(Locale.ROOT);return (f.documentType()==null||f.documentType().isBlank()||type.equals(f.documentType()))&&(f.incomeType()==null||f.incomeType().isBlank()||Objects.equals(f.incomeType(),d.incomeType()))&&(search.isEmpty()||String.join(" ",Objects.toString(d.identification(),""),Objects.toString(d.customer(),""),Objects.toString(d.ncf(),""),Objects.toString(d.sourceNumber(),"")).toLowerCase(Locale.ROOT).contains(search));}
  private static void validateFilter(Filter f){if(f==null)throw new ReglaNegocioException("Selecciona un período.");period(f.period());if(f.page()<0||!Set.of(10,25,50,100).contains(f.pageSize())||f.search()!=null&&f.search().length()>200||f.documentType()!=null&&!f.documentType().matches("[BE][0-9]{2}")||f.incomeType()!=null&&!f.incomeType().matches("[1-6]"))throw new ReglaNegocioException("Filtros 607 inválidos.");}

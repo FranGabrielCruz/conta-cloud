@@ -67,7 +67,7 @@ public class EmpresaView extends VerticalLayout {
         logoSection.addClassName("cc-card");
         logoSection.setPadding(true);
         logoSection.setWidthFull();
-        if (TenantContext.principalActual().permisos().contains("EMPRESA_EDITAR")) details.add(new com.vaadin.flow.component.html.Anchor("/empresa/datos-fiscales", "Datos fiscales y vigencias"));
+        if (TenantContext.principalActual().permisos().contains("EMPRESA_EDITAR")) details.add(new com.vaadin.flow.component.html.Anchor("/configuracion-fiscal", "Configuración fiscal"));
         add(new AppPageHeader("Datos de empresa", "Información general de la empresa activa."), logoSection, details);
     }
 }

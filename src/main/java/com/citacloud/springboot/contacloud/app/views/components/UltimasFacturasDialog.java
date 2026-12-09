@@ -132,7 +132,7 @@ public class UltimasFacturasDialog extends Dialog {
             lineas.setItems(factura.lineas());lineas.setAllRowsVisible(true);lineas.addClassName("cc-latest-invoice-lines");
             Div totales=totales(factura);Div pagos=pagos(factura);Div contenido=new Div(cabecera,new H3("PRODUCTOS"),lineas,totales,pagos);
             contenido.addClassName("cc-latest-invoice-detail-body");detalle.add(contenido);
-            var comprobante=service.comprobanteFiscal(factura.id());if(comprobante!=null){cabecera.field("NCF",comprobante.ncf()).field("Estado fiscal",comprobante.estado());detalle.getFooter().add(new AppActionButton(ActionType.VIEW,ButtonSize.MAIN,"Ver comprobante fiscal",e->new ComprobanteFiscalDetalleDialog(comprobante,service::motivosAnulacion,service::anularComprobante,()->{detalle.close();cargar();}).open()));}
+            var comprobante=service.comprobanteFiscal(factura.id());if(comprobante!=null){cabecera.field("NCF",comprobante.ncf()).field("Estado fiscal",comprobante.estado());detalle.getFooter().add(new AppActionButton(ActionType.VIEW,ButtonSize.MAIN,"Ver comprobante fiscal",e->new ComprobanteFiscalDetalleDialog(comprobante,service::motivosAnulacion,service::anularComprobante,()->{detalle.close();cargar();},service::evaluarAnulacion).open()));}
             if(puede("facturas.pdf"))detalle.getFooter().add(AppActionButton.verPdf(e->reimprimir.accept(factura.id())));
             if(imprimir!=null&&puede("facturas.pdf"))detalle.getFooter().add(botonImprimir(factura.id(),ButtonSize.MAIN));
             detalle.getFooter().add(new AppActionButton(ActionType.CLOSE,ButtonSize.MAIN,"Cerrar",e->detalle.close()));

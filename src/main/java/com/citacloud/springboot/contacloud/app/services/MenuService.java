@@ -41,7 +41,7 @@ public class MenuService {
         List<OpcionMenu> configuracion = new ArrayList<>();
         agregarSiModulo(permisos,habilitados,configuracion,"TASA_CAMBIO_VER","tasas_cambio.ver","TASAS_CAMBIO","Tasas de cambio","tasas-cambio","EXCHANGE");
         boolean fiscal=habilitados.contains("COMPROBANTES_FISCALES")&&(permisos.contains("comprobantes_fiscales.ver")||permisos.contains("COMPROBANTE_VER"));
-        if(fiscal)configuracion.add(new OpcionMenu("Configuración fiscal","configuracion-fiscal","FILE_TEXT_O"));
+        if(fiscal || habilitados.contains("CONFIGURACION") && (permisos.contains("configuracion_fiscal.ver")||permisos.contains("configuracion_fiscal.editar")||permisos.contains("EMPRESA_VER")||permisos.contains("EMPRESA_EDITAR")))configuracion.add(new OpcionMenu("Configuración fiscal","configuracion-fiscal","FILE_TEXT_O"));
         agregarSiModulo(permisos,habilitados,configuracion,"CONDICION_PAGO_VER","condiciones_pago.ver","CONDICIONES_PAGO","Condiciones de pago","condiciones-pago","CLOCK");
         if(habilitados.contains("VENTAS")&&(permisos.contains("descuentos_configuracion.ver")||permisos.contains("recargos_configuracion.ver")))
             configuracion.add(new OpcionMenu("Descuentos y recargos","configuracion/facturacion/descuentos-recargos","PERCENT"));

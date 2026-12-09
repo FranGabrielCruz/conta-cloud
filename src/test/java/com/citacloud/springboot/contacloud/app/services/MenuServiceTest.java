@@ -73,7 +73,7 @@ class MenuServiceTest {
         assertThat(service.obtener().stream()
             .flatMap(grupo -> grupo.opciones().stream())
             .map(MenuService.OpcionMenu::titulo))
-            .containsExactly("Dashboard");
+            .containsExactly("Dashboard", "Configuración fiscal");
         assertThat(service.mostrarConfiguracionUsuario()).isTrue();
     }
 
@@ -156,7 +156,7 @@ class MenuServiceTest {
         assertThat(service.obtener().stream()
             .flatMap(grupo -> grupo.opciones().stream())
             .map(MenuService.OpcionMenu::titulo))
-            .containsExactly("Dashboard");
+            .containsExactly("Dashboard", "Configuración fiscal");
         assertThat(service.mostrarConfiguracionUsuario()).isTrue();
     }
 

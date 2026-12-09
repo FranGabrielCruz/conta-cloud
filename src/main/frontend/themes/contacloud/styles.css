@@ -1722,6 +1722,8 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 .cc-fiscal-607 { gap:16px; }
 .cc-607-status { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:16px; padding:10px 12px; border-radius:8px; }
 .cc-607-status > span { flex:1 1 280px; min-width:0; overflow-wrap:anywhere; }
+.cc-fiscal-issue-actions { display:flex; flex:0 0 auto; gap:var(--lumo-space-s); margin-left:auto; align-items:center; }
+.cc-608-status > span { min-width:0; overflow-wrap:anywhere; }
 .cc-607-status-success { color:var(--lumo-success-text-color); background:var(--lumo-success-color-10pct); }
 .cc-607-status-warning { color:#704500; background:#fff5dd; }
 .cc-607-status-error { color:var(--lumo-error-text-color); background:var(--lumo-error-color-10pct); }
@@ -1730,3 +1732,28 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 .cc-607-indicator { min-width:0; overflow-wrap:anywhere; }
 .cc-607-dialog .cc-detail-value { overflow-wrap:anywhere; }
 @media(max-width:600px){.cc-fiscal-607 .cc-page-header{flex-wrap:wrap;}.cc-607-status > span{flex-basis:100%;}}
+
+/* Fiscal 608 consolidated v3: three filters, five period indicators and one operational status. */
+.cc-fiscal-608 { gap: var(--lumo-space-m); }
+.cc-608-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--lumo-space-m); }
+.cc-608-filters > * { width:100%; min-width:0; }
+.cc-608-card { padding:var(--lumo-space-l); border-radius:var(--lumo-border-radius-l); background:var(--lumo-base-color); border:1px solid var(--lumo-contrast-10pct); }
+.cc-608-card h2 { font-size:var(--lumo-font-size-s); margin:0 0 var(--lumo-space-m); }
+.cc-608-indicators { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:var(--lumo-space-m); }
+.cc-608-indicator { display:flex; flex-direction:column; gap:var(--lumo-space-xs); min-width:0; }
+.cc-608-indicator > :first-child { color:var(--lumo-secondary-text-color); font-size:var(--lumo-font-size-s); }
+.cc-608-indicator > :last-child { font-size:var(--lumo-font-size-l); font-weight:600; overflow-wrap:anywhere; }
+.cc-608-status { display:flex; flex-wrap:wrap; align-items:center; gap:var(--lumo-space-s); margin-top:var(--lumo-space-m); padding-top:var(--lumo-space-m); border-top:1px solid var(--lumo-contrast-10pct); }
+.cc-608-status > span { flex:1 1 300px; }
+@media (max-width:1000px) { .cc-608-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .cc-608-indicators { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:600px) { .cc-608-filters,.cc-608-indicators { grid-template-columns:minmax(0,1fr); } .cc-608-card { padding:var(--lumo-space-m); } }
+
+/* Fiscal configuration and 608 use independent layouts; filter columns never constrain report width. */
+.cc-fiscal-608 { max-width:none; min-width:0; align-items:stretch; align-self:stretch; }
+.cc-fiscal-608 > *, .cc-fiscal-608 .cc-608-card, .cc-fiscal-608 .cc-pagination { width:100%; min-width:0; box-sizing:border-box; }
+.cc-fiscal-608 .cc-608-card vaadin-grid { width:100%; }
+.cc-fiscal-config-data { display:flex; flex-direction:column; gap:var(--lumo-space-m); width:100%; min-width:0; }
+.cc-fiscal-config-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--lumo-space-m); align-items:end; }
+.cc-fiscal-config-fields > * { width:100%; min-width:0; }
+.cc-fiscal-config-actions { display:flex; justify-content:flex-end; gap:var(--lumo-space-s); width:100%; margin-top:var(--lumo-space-l); }
+@media(max-width:600px) { .cc-fiscal-config-fields { grid-template-columns:minmax(0,1fr); } }

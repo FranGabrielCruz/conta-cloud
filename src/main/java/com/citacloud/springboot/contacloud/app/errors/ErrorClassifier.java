@@ -54,9 +54,9 @@ public final class ErrorClassifier {
             return expected(ErrorCategory.CONCURRENCY_ERROR, ErrorCode.CONCURRENCY_CONFLICT,
                 HttpStatus.CONFLICT, "La información cambió mientras realizabas la operación. Actualiza e inténtalo nuevamente.");
         }
-        if (error instanceof ReglaNegocioException fiscal && fiscal.getCode()==ErrorCode.FISCAL_607_DATASET_STALE) {
-            return expected(ErrorCategory.CONCURRENCY_ERROR,ErrorCode.FISCAL_607_DATASET_STALE,HttpStatus.CONFLICT,
-                "La información fiscal cambió después de la última validación. Debe validar nuevamente el período antes de generar.");
+        if (error instanceof ReglaNegocioException fiscal && java.util.Set.of(ErrorCode.FISCAL_607_DATASET_STALE,ErrorCode.FISCAL_608_DATASET_STALE,ErrorCode.FISCAL_CONFIGURATION_CONFLICT,ErrorCode.FISCAL_CANCELLATION_PLAN_STALE,ErrorCode.FISCAL_608_IDEMPOTENCY_CONFLICT).contains(fiscal.getCode())) {
+            return expected(ErrorCategory.CONCURRENCY_ERROR,fiscal.getCode(),HttpStatus.CONFLICT,
+                safe(fiscal.getMessage(),"La información fiscal cambió. Actualiza y valida nuevamente el período."));
         }
         if (error instanceof ReglaNegocioException) {
             String message = safe(error.getMessage(), "No fue posible completar la operación.");

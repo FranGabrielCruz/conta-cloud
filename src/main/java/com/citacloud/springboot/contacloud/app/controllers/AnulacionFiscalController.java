@@ -8,6 +8,7 @@ import java.time.LocalDate;
 @RestController @RequestMapping("/api/fiscal/documents")
 public class AnulacionFiscalController {
  private final AnulacionFiscalService service;public AnulacionFiscalController(AnulacionFiscalService s){service=s;}
+ @GetMapping("/{id}/cancellation-eligibility") public com.citacloud.springboot.contacloud.app.dto.Fiscal608ContextoDto.Plan evaluar(@PathVariable UUID id,@RequestParam LocalDate date,@RequestParam(required=false)String reason){return service.evaluar(id,date,reason);}
  @GetMapping("/{id}/cancellation-reasons") public List<Motivo> motivos(@PathVariable UUID id,@RequestParam LocalDate date){return service.motivos(id,date);}
  @PostMapping("/{id}/cancel") public Map<String,UUID> anular(@PathVariable UUID id,@Valid @RequestBody Anular solicitud){return Map.of("id",service.anular(id,solicitud));}
 }

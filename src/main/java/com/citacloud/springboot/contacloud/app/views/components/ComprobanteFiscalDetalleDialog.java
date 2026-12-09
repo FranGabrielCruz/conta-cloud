@@ -15,10 +15,13 @@ import java.util.function.*;
 
 /** Acciones del comprobante origen; no se utiliza para capturar filas del 608. */
 public class ComprobanteFiscalDetalleDialog extends Dialog {
- public ComprobanteFiscalDetalleDialog(Comprobante c,BiFunction<UUID,LocalDate,List<Motivo>> motivos,BiFunction<UUID,Anular,UUID> anular,Runnable despues){
-  setHeaderTitle("COMPROBANTE FISCAL");setWidth("min(900px,96vw)");var info=new AppDetailSection("INFORMACIÓN GENERAL").field("NCF",c.ncf()).field("Fecha emisión",c.emision().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).field("Tipo comprobante",c.tipoNombre()).field("Estado",c.estado()).field("Origen",c.modulo()).field("Documento",c.numero());info.addClassName("cc-detail-four");add(info);
+ public ComprobanteFiscalDetalleDialog(Comprobante c,BiFunction<UUID,LocalDate,List<Motivo>> motivos,BiFunction<UUID,Anular,UUID> anular,Runnable despues){this(c,motivos,anular,despues,null);}
+ public ComprobanteFiscalDetalleDialog(Comprobante c,BiFunction<UUID,LocalDate,List<Motivo>> motivos,BiFunction<UUID,Anular,UUID> anular,Runnable despues,Function<UUID,com.citacloud.springboot.contacloud.app.dto.Fiscal608ContextoDto.Plan> evaluator){
+  setHeaderTitle("COMPROBANTE FISCAL");setWidth("min(900px,96vw)");var info=new AppDetailSection("INFORMACIÓN GENERAL").field("NCF",c.ncf()).field("NCF".equals(c.origenTipo())?"Fecha de asignación":"Fecha emisión",c.emision().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).field("Tipo comprobante",c.tipoNombre()).field("Estado",c.estado()).field("Origen",c.modulo()).field("Documento",c.numero());info.addClassName("cc-detail-four");add(info);
   String permiso="FACTURA".equals(c.origenTipo())?"facturas.anular":"secuencias.anular_comprobante";
-  if("EMITIDO".equals(c.estado())&&TenantContext.principalActual().permisos().contains(permiso))getFooter().add(new AppActionButton(ActionType.VOID,ButtonSize.MAIN,"Anular comprobante",e->modal(c,motivos,anular,despues)));
+  var eligibility=evaluator==null?null:evaluator.apply(c.id());
+  if(eligibility!=null&&!eligibility.allowed())add(new Paragraph(eligibility.mensaje()));
+  if(eligibility!=null&&eligibility.allowed()&&"EMITIDO".equals(c.estado())&&TenantContext.principalActual().permisos().contains(permiso))getFooter().add(new AppActionButton(ActionType.VOID,ButtonSize.MAIN,"Anular comprobante",e->modal(c,motivos,anular,despues)));
   getFooter().add(new AppActionButton(ActionType.CLOSE,ButtonSize.MAIN,"Cerrar",e->close()));
  }
  private void modal(Comprobante c,BiFunction<UUID,LocalDate,List<Motivo>> catalogo,BiFunction<UUID,Anular,UUID> anular,Runnable despues){

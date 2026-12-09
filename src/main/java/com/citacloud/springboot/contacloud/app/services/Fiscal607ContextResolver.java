@@ -10,15 +10,15 @@ import static com.citacloud.springboot.contacloud.app.dto.Fiscal607ContextDto.Re
 public class Fiscal607ContextResolver {
  public Context resolve(UUID tenant,UUID company,YearMonth period,CompanyFacts facts,List<Rule> rules,List<Format> formats) {
   if(facts==null||facts.fiscalId()==null||!facts.fiscalId().replaceAll("[-\\s]","").matches("[0-9]{9}|[0-9]{11}"))
-   return failed(tenant,company,period,CONFIGURATION_REQUIRED,"COMPANY_FISCAL_ID_MISSING","La empresa no tiene una identificación fiscal válida.","/empresas");
+   return failed(tenant,company,period,CONFIGURATION_REQUIRED,"COMPANY_FISCAL_ID_MISSING","La empresa no tiene una identificación fiscal válida.",null);
   // Repository supplies latest recorded correction first for an identical effective date.
   var history=facts.history().stream().filter(f->!f.effectiveFrom().isAfter(period.atEndOfMonth())).sorted(Comparator.comparing(CompanyFact::effectiveFrom).reversed()).toList();
-  if(history.isEmpty())return failed(tenant,company,period,CONFIGURATION_REQUIRED,"COMPANY_FISCAL_STATUS_MISSING","Falta la situación fiscal de la empresa vigente para este período.","/empresa/datos-fiscales");
+  if(history.isEmpty())return failed(tenant,company,period,CONFIGURATION_REQUIRED,"COMPANY_FISCAL_STATUS_MISSING","Falta la situación fiscal de la empresa vigente para este período.",null);
   var fact=history.getFirst();
   boolean supportedTransition=history.size()>1&&history.get(1).effectiveFrom().compareTo(period.atDay(1))<=0&&"GENERAL".equals(history.get(1).regime())&&!history.get(1).electronicIssuer()&&fact.electronicIssuer()&&fact.effectiveFrom().equals(fact.electronicIssuerSince());
   if(fact.effectiveFrom().isAfter(period.atDay(1))&&!supportedTransition)return failed(tenant,company,period,FISCAL_REVIEW_REQUIRED,"HISTORICAL_FISCAL_DATA_INCONSISTENT","La situación fiscal cambia dentro del período; se requiere revisión fiscal.",null);
   if(!"GENERAL".equals(fact.regime()))return failed(tenant,company,period,FISCAL_REVIEW_REQUIRED,"FISCAL_REGIME_REQUIRES_REVIEW","El régimen fiscal de la empresa requiere revisión para determinar su obligación de envío.",null);
-  if(fact.electronicIssuer()&&fact.electronicIssuerSince()==null)return failed(tenant,company,period,CONFIGURATION_REQUIRED,"ELECTRONIC_ISSUER_EFFECTIVE_DATE_MISSING","Falta la fecha de inicio como emisor electrónico.","/empresa/datos-fiscales");
+  if(fact.electronicIssuer()&&fact.electronicIssuerSince()==null)return failed(tenant,company,period,CONFIGURATION_REQUIRED,"ELECTRONIC_ISSUER_EFFECTIVE_DATE_MISSING","Falta la fecha de inicio como emisor electrónico.",null);
   if(!fact.electronicIssuer()&&facts.productionElectronicEvidence())return failed(tenant,company,period,FISCAL_REVIEW_REQUIRED,"HISTORICAL_FISCAL_DATA_INCONSISTENT","Existen comprobantes electrónicos de producción incompatibles con la situación fiscal registrada.",null);
   var candidates=rules.stream().filter(r->overlaps(r.effectiveFrom(),r.effectiveTo(),period)).toList();
   if(candidates.size()!=1)return failed(tenant,company,period,SYSTEM_CONFIGURATION_ERROR,candidates.isEmpty()?"FISCAL_RULE_NOT_FOUND":"MULTIPLE_RULE_VERSIONS_FOUND","No fue posible determinar las reglas fiscales aplicables para este período.",null);
