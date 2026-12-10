@@ -1,0 +1,34 @@
+{
+  "delivery": 1,
+  "scope": "Consulta y trazabilidad de hechos observados",
+  "consultation": "IMPLEMENTED",
+  "definitiveLiquidation": "NOT_IMPLEMENTED",
+  "taxValidation": "NOT_RELEASED",
+  "internalPreparation": "BLOCKED_IN_BACKEND",
+  "ofvDossier": "NOT_AVAILABLE_USER_CONFIRMED",
+  "approvedBoxMatrix": "NOT_AVAILABLE",
+  "officialSubmission": "OUT_OF_SCOPE",
+  "testRuns": [
+    {"log": "target/fiscal-it1-regression.log", "tests": 114, "passed": true},
+    {"log": "target/fiscal-it1-delivery1-final.log", "tests": 37, "passed": true},
+    {"log": "target/fiscal-it1-ui-final.log", "tests": 11, "passed": true}
+  ],
+  "testRunCountsOverlap": true,
+  "postgresFixtures": "ROLLED_BACK",
+  "flywayValidatedVersion": "165",
+  "volumeObservation": {
+    "facts": 100000,
+    "pageSize": 10,
+    "aggregateAndLastPageMs": 749,
+    "scope": "Materialized synthetic snapshot; excludes full capture and concurrent p95"
+  },
+  "authenticatedBrowserReview": {
+    "date": "2026-12-09",
+    "periods": ["2026-11", "2026-12"],
+    "observedNovemberFacts": 11,
+    "paginationHistoryPartialPreviewAndConfigurationNavigation": "VERIFIED",
+    "responsiveTabletAndMobile": "VERIFIED",
+    "finalLabelAndExpandedTaxTableRecheck": "PENDING_AUTHENTICATED_BROWSER"
+  },
+  "releaseEvidenceForDeliveries2And3": "PENDING"
+}
