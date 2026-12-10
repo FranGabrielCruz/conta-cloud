@@ -17,9 +17,9 @@ import jakarta.annotation.security.PermitAll;
 
 
 
-@Route(value = "fiscal/ir-17", layout = MainLayout.class)
+@Route(value = "presupuestos", layout = MainLayout.class)
 
-@RouteAlias(value = "presupuestos", layout = MainLayout.class)
+
 @RouteAlias(value = "flujo-efectivo", layout = MainLayout.class)
 @RouteAlias(value = "proyecciones", layout = MainLayout.class)
 @RouteAlias(value = "rentabilidad", layout = MainLayout.class)

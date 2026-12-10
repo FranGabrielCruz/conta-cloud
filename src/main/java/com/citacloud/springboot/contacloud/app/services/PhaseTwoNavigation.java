@@ -105,7 +105,7 @@ public final class PhaseTwoNavigation {
             item("608", "fiscal/608", "TABLE", FISCAL, "fiscal_608.ver", "Consulta, validación y generación de comprobantes fiscales anulados."),
             item("609", "fiscal/609", "TABLE", FISCAL, "fiscal_609.ver", "Consulta, validación y generación de pagos por servicios al exterior."),
             item("IT-1", "fiscal/it-1", "CLIPBOARD_TEXT", FISCAL, "fiscal_it1.ver", "Consulta y trazabilidad de hechos fiscales del período para IT-1."),
-            item("IR-17", "fiscal/ir-17", "CLIPBOARD_TEXT", FISCAL, "fiscal_ir17.ver", placeholder("IR-17")))),
+            item("IR-17", "fiscal/ir-17", "CLIPBOARD_TEXT", FISCAL, "fiscal_ir17.ver", "Consulta de retenciones, cobertura y trazabilidad del período. Preparación sujeta a liberación fiscal."))),
         new Section("ACTIVOS FIJOS", List.of(
             item("Activos", "activos-fijos", "BUILDING", ACTIVOS_FIJOS, "activos_fijos.ver",
                 "Administra el registro maestro de activos fijos."),

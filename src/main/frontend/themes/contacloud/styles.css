@@ -1764,6 +1764,10 @@ vaadin-button.cc-action-analytics { --cc-action-color: #5145b5; }
 .cc-it1-card h2:not(:first-child) { margin-top:var(--lumo-space-l); }
 .cc-it1-filters { display:flex; flex-wrap:wrap; gap:var(--lumo-space-s); align-items:end; }
 .cc-it1-concepts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--lumo-space-m); }
+.cc-fiscal-ir17 .cc-page-header h1 { overflow-wrap:anywhere; }
+.cc-fiscal-ir17 .cc-it1-concepts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media(max-width:1000px) { .cc-fiscal-ir17 .cc-it1-concepts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .cc-fiscal-ir17 .cc-it1-concepts { grid-template-columns:minmax(0,1fr); } }
 .cc-it1-indicator { display:flex; flex-direction:column; min-width:0; gap:var(--lumo-space-xs); }
 .cc-it1-indicator > :last-child { font-weight:600; text-align:right; font-size:var(--lumo-font-size-xl); }
 .cc-it1-status { display:flex; flex-wrap:wrap; align-items:center; gap:var(--lumo-space-s); padding:var(--lumo-space-m); margin-top:var(--lumo-space-l); border-radius:8px; color:#704500; background:#fff5dd; }

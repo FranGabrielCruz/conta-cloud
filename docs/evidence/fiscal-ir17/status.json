@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-10",
+  "scope": "IR17_DELIVERY_1_CONSULTATION",
+  "delivery1": "IMPLEMENTED_PENDING_FINAL_PREVIEW_BROWSER_CHECK",
+  "taxCalculation": "NOT_IMPLEMENTED_NOT_RELEASED",
+  "taxValidation": "NOT_IMPLEMENTED_NOT_RELEASED",
+  "internalPreparation": "NOT_IMPLEMENTED_BACKEND_GATE_CLOSED",
+  "ofvDossier": "ABSENT_CONFIRMED_BY_USER",
+  "approvedFormContract": "ABSENT_CONFIRMED_BY_USER",
+  "r9cTreatment": "PENDING_VERIFICATION",
+  "migrations": {"versions": [166, 167], "database": "conta_cloud", "status": "APPLIED_VALIDATED"},
+  "testRuns": [
+    {"log": "target/fiscal-ir17-regression.log", "tests": 81, "failures": 0, "errors": 0, "scope": "IR17, IT1 and fiscal navigation before final pagination adjustment"},
+    {"log": "target/fiscal-ir17-final.log", "tests": 39, "failures": 0, "errors": 0, "scope": "IR17 including PostgreSQL, variable pagination and security"},
+    {"log": "target/fiscal-ir17-ui-final.log", "tests": 40, "failures": 0, "errors": 0, "scope": "Final context, controller, security, UI and shared configuration navigation"}
+  ],
+  "testCountNote": "Runs overlap; do not add their counts.",
+  "volume": {"facts": 100000, "pageSize": 10, "additionalPageSizeVerified": 25, "aggregateAndLastPageMs": 549, "p95": false, "scope": "rollback fixture; last local run"},
+  "browser": {
+    "instance": "http://localhost:8080",
+    "company": "DEMO",
+    "mainScreen": "PASS",
+    "emptyPeriodDoesNotClaimNoObligation": "PASS",
+    "incidentDialog": "PASS",
+    "history": "PASS",
+    "centralConfigurationReturnPreservesNovember2026": "PASS",
+    "mainActions40AndIcons22": "PASS",
+    "prepareDisabled": "PASS",
+    "responsiveDesktopTabletMobile": "PASS_DOM_MEASUREMENTS",
+    "finalMobileTitleWrapping": "PASS",
+    "previewAndR9cTabs": "PENDING_SESSION_PERMISSION_REFRESH",
+    "populatedOperationalDetail": "COVERED_BY_POSTGRES_TESTS_NOT_BROWSER_VERIFIED"
+  },
+  "officialSubmission": "NOT_PERFORMED",
+  "officialAcceptance": "NOT_CLAIMED"
+}
